@@ -139,6 +139,24 @@ test('instrumentene er stemt og omtrent like sterke', async t => {
   assert.deepEqual(all.filter(x => ![0, 7].includes(x.pc) || x.db < -42 || x.db > -16), []);
 });
 
+test('Rørklokker klinger lenge, men hoper seg ikke opp når samme tone gjentas', async t => {
+  const page = await open(t);
+  const r = await page.evaluate(async () => {
+    const play = async (hits, dur) => {
+      const ctx = new OfflineAudioContext(1, 48000 * 5, 48000), e = new Engine(4, ctx);
+      e.setBus(3, .7, 1, true); e.setFx(3, 0, 0, true);
+      for (let i = 0; i < hits; i++) e.note(3, 'tubular', 67, .8, i * .25, dur, false);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      return (from, to) => { let s = 0; for (let i = from * 48000 | 0; i < to * 48000; i++) s += d[i] ** 2; return 10 * Math.log10(s / ((to - from) * 48000) + 1e-12); };
+    };
+    const long = await play(1, 4), many = await play(12, .2);
+    return { strike: long(0, .2), ring: long(2, 2.5), second: many(.25, .5), last: many(2.75, 3) };
+  });
+  t.diagnostic(JSON.stringify(r));
+  assert.ok(r.ring > r.strike - 20, 'skal fortsatt klinge etter to sekunder');
+  assert.ok(Math.abs(r.last - r.second) < 3, 'gjentatte slag skal ikke bli sterkere');
+});
+
 test('Pizzicato har et mykt lag som henger igjen, men som ikke hoper seg opp', async t => {
   const page = await open(t);
   const r = await page.evaluate(async () => {

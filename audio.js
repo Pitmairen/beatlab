@@ -8,6 +8,7 @@ const DRUMS_SHORT = ['Bass', 'Skarp', 'Klapp', 'Hi-hat', 'Åpen', 'Tam', 'Kant',
 // q: resonans i filteret. drop/dropTime: tonehøyden starter drop ganger for høyt og glir ned.
 // lfo: [fart i Hz, cent på tonehøyden, cent på filteret] gir vibrato eller wobble.
 // pad: et mykt lag bak lyden med egen styrkekurve, som bygger seg opp etter anslaget og henger igjen etterpå.
+// restrike: en ny tone tar over for den forrige på samme tangent, for lyder som klinger så lenge at de ellers hoper seg opp.
 // cut: filterets startfrekvens som multiplum av tonen, env: hvor mye filteret åpner seg i anslaget.
 const INSTRUMENTS = {
   piano: { name: 'El-piano', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 3, .15]], fm: { ratio: 1, index: 1.6, decay: .5 }, a: .003, d: 1.6, s: .12, r: .25, gain: .34, cut: 14, env: 0 },
@@ -16,6 +17,7 @@ const INSTRUMENTS = {
   pad: { name: 'Pad', group: 'Myke', osc: [['sawtooth', 1, -9, .5], ['sawtooth', 1, 9, .5], ['triangle', .5, 0, .4]], a: .18, d: .6, s: .8, r: .7, gain: .17, cut: 4, env: 1 },
   organ: { name: 'Orgel', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 0, .6], ['sine', 3, 0, .35], ['sine', .5, 0, .5]], a: .008, d: .1, s: .95, r: .07, gain: .15, cut: 20, env: 0 },
   pluck: { name: 'Pluck', group: 'Lead', osc: [['sawtooth', 1, 0, .6], ['square', 1, 6, .4]], a: .002, d: .35, s: .02, r: .15, gain: .26, cut: 2, env: 8 },
+  rave: { name: 'Rave-pluck', group: 'Lead', osc: [['sawtooth', 1, -13, .45], ['sawtooth', 1, 13, .45], ['square', 1, 0, .25], ['sawtooth', 2, 5, .35]], fm: { ratio: 2, index: 2, decay: .03, rest: 0 }, q: 2.5, a: .002, d: .34, s: .01, r: .14, gain: .56, cut: 2, env: 14 },
   pizz: { name: 'Pizzicato', group: 'Lead', osc: [['triangle', 1, -5, .7], ['sawtooth', 1, 6, .35], ['triangle', 2, 4, .3]], fm: { ratio: 3, index: 1.4, decay: .04 }, q: 1.5, a: .002, d: .42, s: .03, r: .35, gain: .4, cut: 2.5, env: 9,
     pad: { osc: [['sawtooth', 1, -11, .5], ['sawtooth', 1, 11, .5], ['sine', 1, 0, .5]], a: .11, r: 1.5, gain: .22, cut: 3.5 } },
   lead: { name: 'Synth-lead', group: 'Lead', osc: [['sawtooth', 1, -6, .5], ['square', 1, 6, .4]], a: .008, d: .2, s: .7, r: .12, gain: .2, cut: 6, env: 4 },
@@ -30,11 +32,14 @@ const INSTRUMENTS = {
   supersaw: { name: 'Supersaw', group: 'Lead', osc: [-22, -11, 0, 11, 22].map(det => ['sawtooth', 1, det, .3]), a: .01, d: .3, s: .8, r: .25, gain: .2, cut: 10, env: 6 },
   // make: regnes ut første gang den velges, og spilles så som en innspilt lyd
   sync: { name: 'Sync-lead', group: 'Lead', sampled: true, make: 'syncSet', fallback: 'lead', a: .003, r: .16, gain: .3 },
+  obrass: { name: 'Synthblåsere', group: 'Lead', osc: [['sawtooth', 1, -6, .5], ['sawtooth', 1, 6, .5], ['sawtooth', 2, 2, .12]], a: .012, d: .5, s: .82, r: .18, gain: .3, cut: 9, env: 7 },
   stab: { name: 'House-stab', group: 'Lead', osc: [['sawtooth', 1, -8, .5], ['sawtooth', 1, 8, .5], ['square', .5, 0, .3]], q: 4, a: .002, d: .22, s: .01, r: .12, gain: .34, cut: 2, env: 10 },
   hoover: { name: 'Hoover', group: 'Lead', osc: [['sawtooth', 1, -20, .35], ['sawtooth', 1, 20, .35], ['square', .5, 0, .35], ['sawtooth', 2, 9, .15]], drop: .6, dropTime: .13, lfo: [6, 9, 0], a: .006, d: .3, s: .85, r: .2, gain: .22, cut: 9, env: 4 },
   gfunk: { name: 'G-funk', group: 'Lead', osc: [['sawtooth', 1, 0, .35], ['sine', 1, 0, .6], ['sine', 2, 0, .25]], lfo: [5.5, 16, 0], a: .02, d: .2, s: .9, r: .1, gain: .2, cut: 6, env: 0 },
   flute: { name: 'Synthfløyte', group: 'Lead', osc: [['triangle', 1, 0, 1], ['sine', 2, 0, .15]], lfo: [5, 12, 0], a: .05, d: .2, s: .8, r: .12, gain: .26, cut: 8, env: 0 },
   bell: { name: 'Klokke', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1]], fm: { ratio: 3.5, index: 3, decay: 1 }, a: .002, d: 2.4, s: .01, r: .8, gain: .3, cut: 30, env: 0 },
+  // Modulator på 3,5 ganger tonen gir de skjeve overtonene i et metallrør. Det siste paret er selve slaget
+  tubular: { name: 'Rørklokker', group: 'Klokker og tangenter', osc: [['sine', 1, -3, .6], ['sine', 1, 3, .5], ['sine', 2, 0, .22]], fm: [{ osc: 0, ratio: 3.5, index: 5, decay: 3.2, rest: .5 }, { osc: 1, ratio: 3.5, index: 2.4, decay: 5, rest: .3 }, { osc: 2, ratio: 7, index: 16, decay: .25, rest: 0 }], a: .002, d: 5, s: .01, r: 1.5, gain: .3, cut: 40, env: 0, restrike: true },
   kalimba: { name: 'Kalimba', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 3, 0, .12]], fm: { ratio: 5, index: 1.6, decay: .08 }, a: .002, d: .7, s: .01, r: .3, gain: .42, cut: 20, env: 0 },
   dream: { name: 'Drøm', group: 'Myke', osc: [['triangle', 1, -7, .6], ['triangle', 2, 7, .25], ['sine', .5, 0, .4]], lfo: [.6, 6, 500], a: .35, d: 1, s: .85, r: 1.1, gain: .26, cut: 5, env: 0 },
   eighties: { name: '80-talls', group: 'Myke', osc: [['sawtooth', 1, -12, .4], ['sawtooth', 1, 12, .4], ['square', 2, 4, .12]], lfo: [4, 5, 0], a: .06, d: .5, s: .75, r: .5, gain: .2, cut: 5, env: 4 },
@@ -332,7 +337,7 @@ class Engine {
         if (pad) padAmp.gain.setTargetAtTime(0, Math.max(at, t + pad.a), pad.r / 3);
         stopAll(at + Math.max(p.r, pad ? pad.a + pad.r : 0) * 2.5);
       },
-      fade: pad && (at => { voice.fade = null; padAmp.gain.setTargetAtTime(0, at, .06); stopAll(at + .3); }), // bare én gang, ellers lever den for lenge
+      fade: (pad || p.restrike) && (at => { voice.fade = null; (pad ? padAmp : out).gain.setTargetAtTime(0, at, .06); stopAll(at + .3); }), // bare én gang, ellers lever den for lenge
       kill: () => { out.gain.setTargetAtTime(0, this.now, .008); stopAll(this.now + .06); },
     };
     b.voices.add(voice);
