@@ -58,9 +58,16 @@ class Engine {
     this.master.gain.value = .8;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -12; comp.ratio.value = 6; comp.attack.value = .004; comp.release.value = .15;
-    this.output = c.createGain();
-    this.output.gain.value = .72; // kompressoren løfter nivået, så vi trenger litt luft mot klipping
-    this.master.connect(comp).connect(this.output).connect(c.destination);
+    // Kompressoren løfter nivået, så det skrus ned igjen. Toppene den ikke rekker å ta, rundes av
+    // i stedet for å klippe: kurven er helt rett opp til 0,8 og nærmer seg så 1. Den dekker -2 til 2.
+    const level = c.createGain();
+    level.gain.value = .72 / 2;
+    this.output = c.createWaveShaper();
+    this.output.curve = Float32Array.from({ length: 4001 }, (_, i) => {
+      const x = i / 1000 - 2, a = Math.abs(x);
+      return a <= .8 ? x : Math.sign(x) * (.8 + .19 * Math.tanh((a - .8) / .19));
+    });
+    this.master.connect(comp).connect(level).connect(this.output).connect(c.destination);
 
     const len = c.sampleRate * 2;
     this.noise = c.createBuffer(1, len, c.sampleRate);
@@ -139,7 +146,14 @@ class Engine {
     const set = p.sampled && this.samples[instId];
     if (p.sampled && !set) p = INSTRUMENTS[p.fallback];
     const f = 440 * Math.pow(2, (midi - 69) / 12);
-    t = Math.max(t, this.now);
+    // Lydtråden ligger litt foran det vi ser. Uten litt margin hoppes den myke starten over, og det klikker
+    t = Math.max(t, this.now + (live ? Math.min(.012, c.baseLatency || 0) : 0));
+    // Samme tone fra loopen og fra spilleren samtidig blir dobbelt så sterk, så bare én får klinge
+    for (const v of [...b.voices]) {
+      if (v.midi !== midi) continue;
+      if (live) v.kill();
+      else if (v.live && !v.released) return null;
+    }
     const amp = c.createGain(), out = c.createGain(), flt = c.createBiquadFilter();
     const peak = p.gain * (.3 + .7 * vel);
     amp.gain.setValueAtTime(0, t);
@@ -183,8 +197,9 @@ class Engine {
     }
     const stopAll = at => oscs.forEach(o => o.stop(at));
     const voice = {
-      live,
+      live, midi, released: false,
       off: at => {
+        voice.released = true;
         at = Math.max(at, t + p.a);
         amp.gain.setTargetAtTime(0, at, p.r / 3);
         stopAll(at + p.r * 2.5);
