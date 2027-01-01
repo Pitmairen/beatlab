@@ -2,7 +2,7 @@
 // Lydpakkene er store og endres nesten aldri, så de hentes bare én gang. Endres en av dem, må tallet i SOUNDS økes.
 const APP = 'beatlab-app', SOUNDS = 'beatlab-lyder-1';
 const FILES = ['./', 'app.js', 'audio.js', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
-const PACKS = ['acoustic', 'brass', 'choir', 'ebass', 'grand', 'guitar', 'rockgtr', 'strings', 'tr808', 'tr909'].map(x => `sounds/${x}.js`);
+const PACKS = ['acoustic', 'brass', 'choir', 'ebass', 'grand', 'guitar', 'marimba', 'orchhit', 'rhodes', 'rockgtr', 'sax', 'slap', 'strings', 'tr808', 'tr909'].map(x => `sounds/${x}.js`);
 const fresh = url => new Request(url, { cache: 'no-cache' });
 
 self.addEventListener('install', e => {

@@ -114,3 +114,27 @@ test('lydvelgeren gir smakebit, men ikke mens loopen går', async t => {
   await press(page, '[data-inst=ufo]'); await page.waitForTimeout(150);
   await check(page, () => calls === 0 && song.tracks[3].inst === 'ufo');
 });
+
+test('innspilte instrumenter er stemt og omtrent like sterke', async t => {
+  const page = await open(t);
+  const all = await page.evaluate(async () => {
+    const out = [];
+    for (const id of Object.keys(INSTRUMENTS).filter(x => INSTRUMENTS[x].sampled)) {
+      await engine.load(id);
+      const n = /bass|slap/.test(id) ? 40 : 66, ctx = new OfflineAudioContext(1, 48000, 48000), e = new Engine(4, ctx);
+      e.samples = engine.samples; e.setBus(3, .7, 1, true); e.note(3, id, n, .8, 0, .5, false);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      let sum = 0; for (let i = 0; i < 24000; i++) sum += d[i] * d[i];
+      // Styrken på hver av de tolv tonene, lagt sammen over oktavene. Med vreng kan overtonen en kvint over (7) være sterkest
+      const power = Array.from({ length: 12 }, (_, pc) => [0, 1, 2].reduce((acc, oct) => {
+        const w = 2 * Math.PI * 440 * 2 ** ((n + pc + 12 * oct - 69) / 12) / 48000; let re = 0, im = 0;
+        for (let i = 0; i < 16000; i++) { const x = d[i + 3000] * (.5 - .5 * Math.cos(2 * Math.PI * i / 16000)); re += x * Math.cos(w * i); im += x * Math.sin(w * i); }
+        return acc + re * re + im * im;
+      }, 0));
+      out.push({ id, db: 10 * Math.log10(sum / 24000), pc: power.indexOf(Math.max(...power)) });
+    }
+    return out;
+  });
+  t.diagnostic(all.map(x => `${x.id} ${x.db.toFixed(0)}`).join(', '));
+  assert.deepEqual(all.filter(x => ![0, 7].includes(x.pc) || x.db < -38 || x.db > -20), []);
+});

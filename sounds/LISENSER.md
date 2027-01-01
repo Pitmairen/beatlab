@@ -4,7 +4,8 @@ Lydene er konvertert til mp3 og pakket som JavaScript, slik at appen også virke
 når `index.html` åpnes direkte fra disk.
 
 ## Instrumenter
-`grand`, `guitar`, `rockgtr`, `strings`, `brass`, `choir`, `ebass`
+`grand`, `guitar`, `rockgtr`, `strings`, `brass`, `choir`, `ebass`,
+`rhodes`, `slap`, `sax`, `marimba`, `orchhit`
 
 Fra lydfonten **FluidR3 GM** av Frank Wen, i mp3-utgaven fra
 [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts),

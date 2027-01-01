@@ -38,6 +38,11 @@ const INSTRUMENTS = {
   brass: { name: 'Blåsere', sampled: true, fallback: 'lead', a: .005, r: .2, gain: .5 },
   choir: { name: 'Kor', sampled: true, fallback: 'pad', a: .02, r: .5, gain: .52 },
   ebass: { name: 'Bassgitar', sampled: true, fallback: 'bass', a: .002, r: .1, gain: .7 },
+  rhodes: { name: 'Rhodes', sampled: true, fallback: 'piano', a: .002, r: .25, gain: .25 },
+  slap: { name: 'Slapbass', sampled: true, fallback: 'bass', a: .002, r: .08, gain: 1 },
+  sax: { name: 'Saksofon', sampled: true, fallback: 'lead', a: .01, r: .15, gain: .32 },
+  marimba: { name: 'Marimba', sampled: true, fallback: 'kalimba', a: .002, r: .4, gain: .45 },
+  orchhit: { name: 'Orkesterstøt', sampled: true, fallback: 'stab', a: .002, r: .3, gain: .45 },
 };
 const KITS = {
   kit: { name: 'Synth' },
