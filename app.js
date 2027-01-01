@@ -180,11 +180,13 @@ setInterval(tick, 25);
 function playStep(k) {
   const t = timeOf(k), s = mod(k, loopLen());
   if (k % 4 === 0 && (k < 0 || (recording && ui.click))) engine.click(t, k % 16 === 0);
-  if (k < 0) return;
+  if (k >= 0) scheduleStep(engine, k, t, s);
+}
+function scheduleStep(engine, k, t, s, exporting) {
   song.tracks.forEach((tr, i) => {
     if (tr.mute) return;
     for (const n of tr.notes) {
-      if (startStep(n) !== s || n._open || k <= n._skip) continue;
+      if (startStep(n) !== s || n._open || (k <= n._skip && !exporting)) continue;
       const late = song.quant ? (s % 2 ? song.swing * stepDur : 0) : (n.t - Math.floor(n.t)) * stepDur;
       if (i === 0) engine.drum(n.n, n.v, t + late);
       else engine.note(i, tr.inst, n.n, n.v, t + late, Math.max(.05, n.d * stepDur * .96), false);
@@ -811,7 +813,7 @@ addEventListener('pointerdown', e => {
 addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); if (narrow.matches) toggleSetup(false); } });
 if (innerWidth >= 1000 && innerHeight >= 700) { $('setup').classList.add('open'); $('openSetup').setAttribute('aria-expanded', true); }
 $('openMidi').onclick = () => { renderMidi(); $('midiDlg').showModal(); };
-$('openSongs').onclick = () => { example = null; browsing = false; markExample(); renderSongs(); $('songsDlg').showModal(); };
+$('openSongs').onclick = () => { example = null; browsing = false; $('shareMsg').textContent = ''; markExample(); renderSongs(); $('songsDlg').showModal(); };
 function renderSongs() {
   const songs = store.get('songs', {});
   $('songList').replaceChildren(...Object.keys(songs).sort().map(name => {
@@ -879,6 +881,122 @@ if (location.protocol.startsWith('http')) {
   document.head.append(link);
 }
 
+/* ---------- Deling ---------- */
+// Lenken inneholder hele låta: JSON, komprimert, base64url
+const pipe = (data, transform) => new Blob([data]).stream().pipeThrough(transform);
+async function encodeSong(name) {
+  const json = JSON.stringify({ name, ...song }, (k, v) => clean(k, typeof v === 'number' ? Math.round(v * 100) / 100 : v));
+  const bytes = new Uint8Array(await new Response(pipe(json, new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function decodeSong(code) {
+  const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const reader = pipe(bytes, new DecompressionStream('deflate-raw')).getReader(), parts = [];
+  for (let size = 0, r; !(r = await reader.read()).done;) {
+    if ((size += r.value.length) > 500000) { reader.cancel(); throw new Error('For stor'); }
+    parts.push(r.value);
+  }
+  return sanitizeSong(JSON.parse(await new Blob(parts).text()));
+}
+// Lenker kan komme fra hvem som helst, så bare kjente felter med gyldige verdier slipper inn
+function sanitizeSong(x) {
+  const num = (v, lo, hi, d) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
+  const s = newSong();
+  if (!Array.isArray(x?.tracks)) throw new Error('Ikke en låt');
+  s.bpm = Math.round(num(x.bpm, 50, 200, s.bpm));
+  s.swing = num(x.swing, 0, .5, 0);
+  s.bars = [1, 2, 4].includes(x.bars) ? x.bars : 2;
+  s.key = Math.round(num(x.key, 0, 11, 0));
+  if (typeof x.scale === 'string' && Object.hasOwn(SCALES, x.scale)) s.scale = x.scale;
+  s.quant = x.quant !== false;
+  s.tracks.forEach((tr, i) => {
+    const from = x.tracks[i] || {}, len = s.bars * 16;
+    if (typeof from.inst === 'string' && Object.hasOwn(i ? INSTRUMENTS : KITS, from.inst)) tr.inst = from.inst;
+    tr.vol = num(from.vol, 0, 1, tr.vol); tr.tone = num(from.tone, 0, 1, 1); tr.mute = from.mute === true;
+    tr.notes = (Array.isArray(from.notes) ? from.notes : []).slice(0, 2000)
+      .filter(n => n && [n.t, n.d, n.n, n.v].every(Number.isFinite) && n.t >= 0 && n.t < len && n.n >= 0 && n.n <= (i ? 127 : 7))
+      .map(n => ({ t: n.t, d: num(n.d, .1, len, 1), n: Math.round(n.n), v: num(n.v, 0, 1, .8) }));
+  });
+  return { song: s, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '' };
+}
+async function openSharedLink() {
+  const code = location.hash.match(/^#b=([\w-]+)$/)?.[1];
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + location.search); // så en omlasting ikke åpner den på nytt
+  try {
+    const shared = await decodeSong(code);
+    if (playing) stop();
+    checkpoint(); loadSong(shared.song); centerGrid();
+    $('songName').value = shared.name;
+    toast(`Åpnet ${shared.name ? '«' + shared.name + '»' : 'en delt låt'}. Trykk angre for å få tilbake din egen.`);
+  } catch { toast('Lenken er ødelagt eller ufullstendig, så låta kunne ikke åpnes.'); }
+}
+addEventListener('hashchange', openSharedLink);
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text; $('toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 7000);
+}
+const touch = matchMedia('(pointer: coarse)');
+const isEmpty = () => song.tracks.every(t => t.mute || !t.notes.length);
+$('shareLink').onclick = async () => {
+  if (isEmpty()) { $('shareMsg').textContent = 'Låta er tom. Lag noe først!'; return; }
+  const name = $('songName').value.trim();
+  const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://pitmairen.github.io/beatlab/';
+  const url = base + '#b=' + await encodeSong(name);
+  if (touch.matches && navigator.share) {
+    try { await navigator.share({ title: name || 'Beatlab', url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); $('shareMsg').textContent = 'Lenken er kopiert. Lim den inn i en melding.'; }
+  catch { prompt('Kopier lenken:', url); }
+};
+
+// Spiller loopen nok ganger til omtrent et halvt minutt, pluss litt utklinging
+async function renderWav() {
+  await Promise.all(song.tracks.map(t => engine.load(t.inst).catch(() => {})));
+  const sd = 60 / song.bpm / 4, len = loopLen(), steps = len * Math.max(1, Math.round(30 / (len * sd)));
+  const rate = engine.ctx.sampleRate;
+  const ctx = new OfflineAudioContext(2, Math.ceil((steps * sd + 2) * rate), rate);
+  const off = new Engine(TRACKS.length, ctx);
+  off.samples = engine.samples; off.kit = song.tracks[0].inst;
+  song.tracks.forEach((t, i) => off.setBus(i, t.vol, t.tone, true));
+  for (let k = 0; k < steps; k++) scheduleStep(off, k, k * sd, k % len, true);
+  return wavBlob(await ctx.startRendering());
+}
+function wavBlob(buffer) {
+  const ch = [buffer.getChannelData(0), buffer.getChannelData(1)], n = buffer.length;
+  let peak = .001;
+  for (const c of ch) for (const x of c) peak = Math.max(peak, Math.abs(x));
+  // Samme nivå som i appen; skrus bare ned hvis det ellers ville klippet
+  const gain = Math.min(1, .98 / peak) * 32767, v = new DataView(new ArrayBuffer(44 + n * 4));
+  const str = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, buffer.sampleRate, true);
+  v.setUint32(28, buffer.sampleRate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 4, true);
+  for (let i = 0, at = 44; i < n; i++, at += 4) { v.setInt16(at, ch[0][i] * gain, true); v.setInt16(at + 2, ch[1][i] * gain, true); }
+  return new Blob([v], { type: 'audio/wav' });
+}
+$('saveAudio').onclick = async () => {
+  if (isEmpty()) { $('shareMsg').textContent = 'Låta er tom. Lag noe først!'; return; }
+  const b = $('saveAudio');
+  b.disabled = true; $('shareMsg').textContent = 'Lager lydfil …';
+  try {
+    const name = ($('songName').value.trim().replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'beatlab') + '.wav';
+    const file = new File([await renderWav()], name, { type: 'audio/wav' });
+    $('shareMsg').textContent = '';
+    if (touch.matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = el('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $('shareMsg').textContent = `Lagret som «${name}».`;
+  } catch { $('shareMsg').textContent = 'Klarte ikke å lage lydfilen.'; }
+  finally { b.disabled = false; }
+};
+
 function renderAll() {
   document.documentElement.style.setProperty('--accent', TRACKS[sel].color);
   $('status').textContent = '';
@@ -892,6 +1010,6 @@ function renderAll() {
 let resizeTimer;
 addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderPages(); paint(); renderKeys(); }, 80); });
 
-applyBuses(); renderAll(); renderMidi(); loadSounds();
+applyBuses(); renderAll(); renderMidi(); loadSounds(); openSharedLink();
 // Har man sagt ja til MIDI før, kobles keyboardet til automatisk
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }, () => {});

@@ -163,6 +163,8 @@ dialog p { margin: 6px 0 10px; color: var(--dim); }
 dialog p.msg { color: var(--b3); }
 .tip { margin: 10px 0; padding: 10px 12px; border-radius: 6px; background: var(--raised); }
 .tip p { margin: 6px 0 0; color: var(--text); }
+.toast { position: fixed; z-index: 9; left: 50%; bottom: 70px; transform: translate(-50%, 20px); width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 8px; background: var(--text); color: var(--case); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
 .row { display: flex; gap: 8px; }
 .wrap { flex-wrap: wrap; }
 #songName { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--case); font-size: 16px; }

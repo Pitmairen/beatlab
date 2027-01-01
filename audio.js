@@ -48,8 +48,9 @@ const KITS = {
 const DRUM_LEVEL = [1, .75, .65, .35, .35, .75, .5, .45]; // samme rekkefølge som DRUMS
 
 class Engine {
-  constructor(trackCount) {
-    const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  // ctx oppgis bare ved eksport, da brukes en OfflineAudioContext
+  constructor(trackCount, ctx) {
+    const c = this.ctx = ctx || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     this.kit = 'kit';
     this.samples = {}; // id -> { tone: { buffer, offset, level } }
     this.loading = {};
@@ -93,8 +94,9 @@ class Engine {
   get now() { return this.ctx.currentTime; }
   get latency() { return this.ctx.outputLatency || this.ctx.baseLatency || 0; }
 
-  setBus(i, volume, tone) {
+  setBus(i, volume, tone, instant) {
     const b = this.buses[i];
+    if (instant) { b.vol.gain.value = volume * volume * 1.5; b.filter.frequency.value = 150 * Math.pow(120, tone); return; }
     b.vol.gain.setTargetAtTime(volume * volume * 1.5, this.now, .015);
     b.filter.frequency.setTargetAtTime(150 * Math.pow(120, tone), this.now, .015);
   }
