@@ -94,3 +94,16 @@ test('pumping lagres med låta, og lyden er tilbake når musikken stopper', asyn
   await page.evaluate(() => { const old = JSON.parse(JSON.stringify(song)); delete old.pump; loadSong(old); });
   await check(page, () => +$('pump').value === 0);
 });
+
+test('Ekkorom bruker effektene, og de blir ikke med over i neste låt', async t => {
+  const page = await open(t);
+  await page.evaluate(() => openSong(exampleSong(EXAMPLES.Ekkorom)));
+  await check(page, () => song.pump > .5 && song.tracks[3].echo > .5 && song.tracks[2].reverb > FX[2].reverb);
+  // Pumpingen skal høres på lange akkorder, og «Pause» er uten basstromme
+  await check(page, () => {
+    const kicks = name => partNotes(song.parts.findIndex(p => p.name === name), 0).filter(n => n.n === 0).length;
+    return kicks('Refreng') === 16 && kicks('Pause') === 0;
+  });
+  await page.evaluate(() => openSong(exampleSong(EXAMPLES.House)));
+  await check(page, () => !song.pump && song.tracks.every((tr, i) => tr.echo === 0 && tr.reverb === FX[i].reverb));
+});

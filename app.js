@@ -135,6 +135,35 @@ const SPILL = [
     notes: { 1: inBars([[[0, 2, 31], [4, 8, 36]], [[0, 2, 29], [4, 2, 31], [8, 5, 31]]]), 2: arpeggio([C_, G_]),
       3: inBars([[[0, 1, 79], [1, 1, 79], [2, 1, 79], [4, 7, 84], [12, 2, 79], [14, 2, 84]], [[0, 2, 83], [2, 2, 79], [4, 2, 83], [6, 2, 86], [8, 5, 86]]]) } },
 ];
+// Viser fram effektene: melodien har luft til ekkoet, akkordene er lange så pumpingen høres, og «Pause» er uten
+// basstromme så romklangen får stå alene. «Bygg» stopper litt før refrenget, og da henger bare ekkoet igjen.
+const [Am7_, F7_, C9_, Gs_] = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 60, 62, 64], [55, 59, 62, 67]];
+const offBass = roots => inBars(roots.map(r => [[2, 1, r + 12], [6, 1, r + 12], [7, 1, r], [10, 1, r + 12], [14, 1, r + 12], [15, 1, r]]));
+const longChords = v => inBars([Am7_, F7_, C9_, Gs_].map(c => c.map(n => [0, 16, n, v])));
+const CALL = inBars([[[0, 1, 81], [6, 1, 76]], [[0, 1, 72], [3, 1, 76]], [[0, 1, 79], [6, 1, 76]], [[0, 1, 74], [3, 1, 71]]]);
+const EKKOROM = [
+  { name: 'Intro', bars: 4, drums: { 3: ['................', '................', '..x...x...x...x.', '..x...x...x.x.xx'] }, notes: { 3: CALL } },
+  { name: 'Vers', bars: 4,
+    drums: { 0: 'x...x...x...x...', 3: '..x...x...x...x.', 6: ['................', '..........x..x..'], 7: ['x...............', '................', '................', '................'] },
+    notes: { 1: inBars([33, 29, 36, 31].map(r => [[2, 1, r + 12], [10, 1, r + 12], [14, 1, r]])), 2: longChords(.6), 3: CALL } },
+  { name: 'Bygg', bars: 2,
+    drums: { 1: ['x...x...x.x.x.x.', 'xxxxxxxxxxxx....'], 3: ['..x...x...x...x.', '................'] },
+    notes: { 2: inBars([F7_, Gs_].map((c, b) => (b ? [0, 2, 4, 6, 8, 10] : [0, 4, 8, 12]).flatMap((t, i) => c.map(n => [t, 1, n, .45 + b * .2 + i * .03])))),
+      3: inBars([[[0, 1, 72], [4, 1, 74], [8, 1, 76], [12, 1, 79]], [[0, 1, 76], [2, 1, 79], [4, 1, 81], [6, 1, 83], [8, 1, 84], [10, 1, 86]]]) } },
+  { name: 'Refreng', bars: 4,
+    drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo', 4: '..x...x...x...x.', 7: ['x...............', '................', '................', '................'] },
+    notes: { 1: offBass([33, 29, 36, 31]), 2: longChords(.8),
+      3: inBars([[[0, 1, 76], [3, 1, 76], [6, 1, 74], [8, 1, 72], [11, 1, 74]], [[0, 1, 72], [3, 1, 69], [6, 2, 72]],
+        [[0, 1, 76], [3, 1, 76], [6, 1, 74], [8, 1, 72], [11, 1, 74], [14, 1, 76]], [[0, 1, 79], [3, 1, 74], [6, 2, 74]]]) } },
+  { name: 'Refreng 2', bars: 4,
+    drums: { 0: ['x...x...x...x...', 'x...x...x...x...', 'x...x...x...x...', 'x...x...x...x.x.'], 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo', 4: '..x...x...x...x.', 6: '...x..x....x..x.' },
+    notes: { 1: offBass([33, 29, 36, 31]), 2: longChords(.8),
+      3: inBars([[[0, 1, 76], [3, 1, 79], [6, 1, 81], [8, 1, 79], [11, 1, 76]], [[0, 1, 81], [3, 1, 79], [6, 2, 76]],
+        [[0, 1, 76], [3, 1, 79], [6, 1, 81], [8, 1, 79], [11, 1, 81], [14, 1, 84]], [[0, 1, 83], [3, 1, 79], [6, 2, 74]]]) } },
+  { name: 'Pause', bars: 4,
+    drums: { 6: ['............x...', '................'], 7: ['x...............', '................', '................', '................'] },
+    notes: { 2: longChords(.65), 3: inBars([[[0, 1, 76], [3, 1, 76], [6, 1, 74], [8, 1, 72]], [[0, 1, 69]], [[0, 1, 76], [3, 1, 76], [6, 1, 74], [8, 1, 72]], [[0, 1, 79], [8, 1, 74]]]) } },
+];
 // Trommer: streng per lyd, x = slag, o = svakt slag. En liste gir ulikt mønster i hver takt
 // vol er målt slik at beatene er omtrent like sterke
 const EXAMPLES = {
@@ -170,13 +199,15 @@ const EXAMPLES = {
   // Viser låtdeler. Bare hvite tangenter, så det er lett å spille med
   'Dansefot': { bpm: 122, swing: .1, key: 9, inst: { 0: 'tr909', 1: 'bass', 2: 'grand', 3: 'brass' }, vol: { 0: .65, 1: .8, 2: .6, 3: .95 }, parts: DANSEFOT, order: [0, 1, 1, 2, 3, 4, 5, 2, 3, 4, 0] },
   '8-bit-eventyr': { bpm: 150, key: 0, scale: 'major', inst: { 1: 'chip', 2: 'chip', 3: 'chip' }, vol: { 0: .6, 1: .9, 2: .7, 3: 1 }, parts: SPILL, order: [0, 1, 2, 1, 2, 3, 3, 4, 1, 2] },
+  'Ekkorom': { bpm: 122, key: 9, pump: .7, inst: { 0: 'tr909', 1: 'donk', 2: 'supersaw', 3: 'marimba' }, vol: { 0: .68, 1: .57, 2: .87, 3: .95 },
+    reverb: { 0: .3, 2: .65, 3: .55 }, echo: { 3: .7 }, parts: EKKOROM, order: [0, 1, 1, 2, 3, 4, 5, 2, 3, 4, 0] },
   'Tom låt': {},
 };
 function exampleSong(x) {
   const s = newSong();
   for (const k of ['bpm', 'swing', 'pump', 'bars', 'scale', 'key']) if (x[k] != null) s[k] = x[k];
   for (const [i, inst] of Object.entries(x.inst || {})) s.tracks[i].inst = inst;
-  for (const [i, vol] of Object.entries(x.vol || {})) s.tracks[i].vol = vol;
+  for (const k of ['vol', 'reverb', 'echo']) for (const [i, v] of Object.entries(x[k] || {})) s.tracks[i][k] = v;
   const partNotes = (p, bars) => {
     const tracks = [[], [], [], []];
     for (const [n, pat] of Object.entries(p.drums || {}))
