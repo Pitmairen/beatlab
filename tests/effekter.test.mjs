@@ -104,6 +104,8 @@ test('Ekkorom bruker effektene, og de blir ikke med over i neste låt', async t 
     const kicks = name => partNotes(song.parts.findIndex(p => p.name === name), 0).filter(n => n.n === 0).length;
     return kicks('Refreng') === 16 && kicks('Pause') === 0;
   });
+  // Bare oppbyggingen har filtersveip
+  await check(page, () => song.parts.every((p, i) => [0, 1, 2, 3].every(tr => (partSweep(i, tr) || '') === (p.name === 'Bygg' && tr > 1 ? 'open' : ''))));
   await page.evaluate(() => openSong(exampleSong(EXAMPLES.House)));
   await check(page, () => !song.pump && song.tracks.every((tr, i) => tr.echo === 0 && tr.reverb === FX[i].reverb));
 });
@@ -134,7 +136,7 @@ test('filtersveip åpner og lukker lyden gjennom loopen, og bare i den delen det
 
 test('sveip følger delen, lagres, og slipper filteret når musikken stopper', async t => {
   const page = await open(t);
-  await page.evaluate(() => { openSong(exampleSong(EXAMPLES.Ekkorom)); goPart(2); selectTrack(2); toggleSetup(true); });
+  await page.evaluate(() => { openSong(exampleSong(EXAMPLES.Ekkorom)); goPart(2); for (const tr of song.tracks) setSweep(tr); selectTrack(2); toggleSetup(true); });
   await page.selectOption('#sweep', 'open');
   await check(page, () => song.tracks[2].sweep === 'open');
   await page.evaluate(() => goPart(3)); await check(page, () => $('sweep').value === '' && !song.tracks[2].sweep && song.parts[2].sweeps[2] === 'open');

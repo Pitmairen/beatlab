@@ -146,7 +146,7 @@ const EKKOROM = [
   { name: 'Vers', bars: 4,
     drums: { 0: 'x...x...x...x...', 3: '..x...x...x...x.', 6: ['................', '..........x..x..'], 7: ['x...............', '................', '................', '................'] },
     notes: { 1: inBars([33, 29, 36, 31].map(r => [[2, 1, r + 12], [10, 1, r + 12], [14, 1, r]])), 2: longChords(.6), 3: CALL } },
-  { name: 'Bygg', bars: 2,
+  { name: 'Bygg', bars: 2, sweep: ['', '', 'open', 'open'],
     drums: { 1: ['x...x...x.x.x.x.', 'xxxxxxxxxxxx....'], 3: ['..x...x...x...x.', '................'] },
     notes: { 2: inBars([F7_, Gs_].map((c, b) => (b ? [0, 2, 4, 6, 8, 10] : [0, 4, 8, 12]).flatMap((t, i) => c.map(n => [t, 1, n, .45 + b * .2 + i * .03])))),
       3: inBars([[[0, 1, 72], [4, 1, 74], [8, 1, 76], [12, 1, 79]], [[0, 1, 76], [2, 1, 79], [4, 1, 81], [6, 1, 83], [8, 1, 84], [10, 1, 86]]]) } },
@@ -217,7 +217,7 @@ function exampleSong(x) {
   };
   if (x.parts) {
     s.bars = x.parts[0].bars; s.part = 0; s.order = [...x.order];
-    s.parts = x.parts.map((p, i) => i ? { name: p.name, bars: p.bars, notes: partNotes(p, p.bars) } : { name: p.name });
+    s.parts = x.parts.map((p, i) => i ? { name: p.name, bars: p.bars, notes: partNotes(p, p.bars), ...(p.sweep && { sweeps: [...p.sweep] }) } : { name: p.name });
   }
   partNotes(x.parts ? x.parts[0] : x, s.bars).forEach((notes, i) => { s.tracks[i].notes = notes; });
   return s;
