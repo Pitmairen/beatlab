@@ -201,7 +201,7 @@ const EXAMPLES = {
   'House': { bpm: 124, vol: { 0: .65 }, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' }, inst: { 0: 'tr909' } },
   'Rock': { bpm: 112, vol: { 0: .95 }, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'rockgtr', 3: 'rockgtr' } },
   'Trap': { bpm: 140, vol: { 0: .45 }, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 0: 'tr808', 1: 'sub' } },
-  'Lo-fi': { bpm: 76, swing: .3, vol: { 0: 1 }, drums: { 0: ['x.....x...x.....', 'x..x......x.....'], 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'piano', 3: 'kalimba' } },
+  'Lo-fi': { bpm: 76, swing: .3, vol: { 0: 1 }, drums: { 0: ['x.....x...x.....', 'x..x......x.....'], 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' }, inst: { 0: 'kitlofi', 1: 'ebass', 2: 'piano', 3: 'kalimba' } },
   'Funk': { bpm: 104, vol: { 0: .95 }, drums: { 0: ['x.x.......x..x..', 'x.x....x..x.....'], 1: '....x..o.o..x..o', 3: 'xoxoxoxoxoxoxo..', 4: '..............x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'brass' } },
   'Disco': { bpm: 118, vol: { 0: .9 }, drums: { 0: 'x...x...x...x...', 1: '....x.......x...', 2: '....x.......x...', 3: 'xo..xo..xo..xo..', 4: '..x...x...x...x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'strings', 3: 'brass' } },
   'Techno': { bpm: 132, vol: { 0: .65 }, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'oo.ooo.ooo.ooo.o', 4: '..x...x...x...x.', 6: ['...x..x....x..x.', '...x..x..x.x..x.'] }, inst: { 0: 'tr909', 1: 'acid', 2: 'stab', 3: 'supersaw' } },
@@ -228,10 +228,10 @@ const EXAMPLES = {
   },
   // Viser låtdeler. Bare hvite tangenter, så det er lett å spille med
   'Dansefot': { bpm: 122, swing: .1, key: 9, inst: { 0: 'tr909', 1: 'bass', 2: 'grand', 3: 'brass' }, vol: { 0: .65, 1: .8, 2: .6, 3: .95 }, parts: DANSEFOT, order: [0, 1, 1, 2, 3, 4, 5, 2, 3, 4, 0] },
-  '8-bit-eventyr': { bpm: 150, key: 0, scale: 'major', inst: { 1: 'chip', 2: 'chip', 3: 'chip' }, vol: { 0: .6, 1: .9, 2: .7, 3: 1 }, parts: SPILL, order: [0, 1, 2, 1, 2, 3, 3, 4, 1, 2] },
+  '8-bit-eventyr': { bpm: 150, key: 0, scale: 'major', inst: { 0: 'kit8', 1: 'chip', 2: 'chip', 3: 'chip' }, vol: { 0: .52, 1: .9, 2: .7, 3: 1 }, parts: SPILL, order: [0, 1, 2, 1, 2, 3, 3, 4, 1, 2] },
   'Ekkorom': { bpm: 122, key: 9, pump: .7, inst: { 0: 'tr909', 1: 'donk', 2: 'supersaw', 3: 'marimba' }, vol: { 0: .68, 1: .57, 2: .87, 3: .95 },
     reverb: { 0: .3, 2: .65, 3: .55 }, echo: { 3: .7 }, parts: EKKOROM, order: [0, 1, 1, 2, 3, 4, 5, 2, 3, 4, 0] },
-  'Neonlys': { bpm: 118, key: 0, scale: 'major', pump: .4, inst: { 0: 'tr909', 1: 'slap', 2: 'obrass', 3: 'pizz' }, vol: { 0: .66, 1: .68, 2: .7, 3: .9 },
+  'Neonlys': { bpm: 118, key: 0, scale: 'major', pump: .4, inst: { 0: 'kit80', 1: 'slap', 2: 'obrass', 3: 'pizz' }, vol: { 0: .71, 1: .68, 2: .7, 3: .9 },
     reverb: { 0: .35, 2: .5, 3: .6 }, echo: { 3: .45 }, parts: NEONLYS, order: [0, 1, 1, 2, 3, 4, 5, 2, 3, 4, 4] },
   'Tom låt': {},
 };
