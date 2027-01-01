@@ -88,6 +88,7 @@
     <div class="surfacebar">
       <span id="status" class="status" aria-live="off"></span>
       <label id="chordWrap" class="check"><input id="chordMode" type="checkbox"> Én tangent = akkord</label>
+      <button id="openProgs" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Akkordrekker</button>
       <div id="octaves" role="group" aria-label="Oktav">
         <button id="octDown" aria-label="En oktav ned">−</button>
         <output id="octRange" class="octText" aria-live="polite"></output>
@@ -110,6 +111,16 @@
 <dialog id="instDlg" aria-labelledby="instH">
   <form method="dialog" class="dlgtop"><h2 id="instH">Lyd</h2><button>Ferdig</button></form>
   <div id="instGroups"></div>
+</dialog>
+
+<dialog id="progDlg" aria-labelledby="progH">
+  <form method="dialog" class="dlgtop"><h2 id="progH">Akkordrekker</h2><button>Ferdig</button></form>
+  <p>Fire akkorder som passer sammen i <strong id="progKey"></strong>, én per takt. Trykk for å høre, og en gang til for å stoppe. Rekken erstatter det som ligger i akkordsporet, men du kan angre.</p>
+  <h3>Rytme</h3>
+  <div id="rhythms" class="sounds" style="--accent: var(--b3)" role="group" aria-label="Rytme"></div>
+  <h3>Akkorder</h3>
+  <div id="progs" class="beats progs"></div>
+  <p>Vil du ha andre akkorder? Bytt toneart eller skala i Oppsett først.</p>
 </dialog>
 
 <dialog id="songsDlg" aria-labelledby="songsH">

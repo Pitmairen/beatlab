@@ -55,18 +55,19 @@ const newSong = () => ({
   ],
 });
 // Trommer: streng per lyd, x = slag, o = svakt slag. En liste gir ulikt mønster i hver takt
+// vol er målt slik at beatene er omtrent like sterke
 const EXAMPLES = {
-  'Hip-hop': { bpm: 88, swing: .2, drums: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.' } },
-  'House': { bpm: 124, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' }, inst: { 0: 'tr909' } },
-  'Rock': { bpm: 112, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'rockgtr', 3: 'rockgtr' } },
-  'Trap': { bpm: 140, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 0: 'tr808', 1: 'sub' } },
-  'Lo-fi': { bpm: 76, swing: .3, drums: { 0: ['x.....x...x.....', 'x..x......x.....'], 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'piano', 3: 'kalimba' } },
-  'Funk': { bpm: 104, drums: { 0: ['x.x.......x..x..', 'x.x....x..x.....'], 1: '....x..o.o..x..o', 3: 'xoxoxoxoxoxoxo..', 4: '..............x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'brass' } },
-  'Disco': { bpm: 118, drums: { 0: 'x...x...x...x...', 1: '....x.......x...', 2: '....x.......x...', 3: 'xo..xo..xo..xo..', 4: '..x...x...x...x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'strings', 3: 'brass' } },
-  'Techno': { bpm: 132, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'oo.ooo.ooo.ooo.o', 4: '..x...x...x...x.', 6: ['...x..x....x..x.', '...x..x..x.x..x.'] }, inst: { 0: 'tr909', 1: 'acid', 2: 'stab', 3: 'supersaw' } },
-  'Drum and bass': { bpm: 174, drums: { 0: ['x.........x.....', 'x.........x..x..'], 1: ['....x..o.o..x...', '....x..o.o..x..o'], 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'reese', 2: 'pad', 3: 'bell' } },
-  'Reggaeton': { bpm: 94, drums: { 0: 'x...x...x...x...', 1: '...x..x....x..x.', 3: 'x.o.x.o.x.o.x.o.' }, inst: { 0: 'tr909', 1: 'sub', 2: 'pluck', 3: 'flute' } },
-  'Reggae': { bpm: 74, swing: .2, drums: { 0: '........x.......', 3: ['x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x...'], 4: ['................', '..............x.'], 6: '........x.......' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'guitar' } },
+  'Hip-hop': { bpm: 88, swing: .2, vol: { 0: .9 }, drums: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.' } },
+  'House': { bpm: 124, vol: { 0: .65 }, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' }, inst: { 0: 'tr909' } },
+  'Rock': { bpm: 112, vol: { 0: .95 }, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'rockgtr', 3: 'rockgtr' } },
+  'Trap': { bpm: 140, vol: { 0: .45 }, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 0: 'tr808', 1: 'sub' } },
+  'Lo-fi': { bpm: 76, swing: .3, vol: { 0: 1 }, drums: { 0: ['x.....x...x.....', 'x..x......x.....'], 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'piano', 3: 'kalimba' } },
+  'Funk': { bpm: 104, vol: { 0: .95 }, drums: { 0: ['x.x.......x..x..', 'x.x....x..x.....'], 1: '....x..o.o..x..o', 3: 'xoxoxoxoxoxoxo..', 4: '..............x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'brass' } },
+  'Disco': { bpm: 118, vol: { 0: .9 }, drums: { 0: 'x...x...x...x...', 1: '....x.......x...', 2: '....x.......x...', 3: 'xo..xo..xo..xo..', 4: '..x...x...x...x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'strings', 3: 'brass' } },
+  'Techno': { bpm: 132, vol: { 0: .65 }, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'oo.ooo.ooo.ooo.o', 4: '..x...x...x...x.', 6: ['...x..x....x..x.', '...x..x..x.x..x.'] }, inst: { 0: 'tr909', 1: 'acid', 2: 'stab', 3: 'supersaw' } },
+  'Drum and bass': { bpm: 174, vol: { 0: .9 }, drums: { 0: ['x.........x.....', 'x.........x..x..'], 1: ['....x..o.o..x...', '....x..o.o..x..o'], 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'reese', 2: 'pad', 3: 'bell' } },
+  'Reggaeton': { bpm: 94, vol: { 0: .7 }, drums: { 0: 'x...x...x...x...', 1: '...x..x....x..x.', 3: 'x.o.x.o.x.o.x.o.' }, inst: { 0: 'tr909', 1: 'sub', 2: 'pluck', 3: 'flute' } },
+  'Reggae': { bpm: 74, swing: .2, vol: { 0: 1 }, drums: { 0: '........x.......', 3: ['x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x...'], 4: ['................', '..............x.'], 6: '........x.......' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'guitar' } },
   // Am–F–C–G. Bass, akkorder og melodi deler rytmen 3-3-2, og trommene har en overgang i siste takt
   'Hel låt': {
     bpm: 104, swing: .12, bars: 4, scale: 'minor', key: 9, inst: { 0: 'tr909', 1: 'bass', 2: 'grand', 3: 'pluck' }, vol: { 0: .7, 3: .9 },
@@ -532,7 +533,7 @@ function renderKeys() {
   box.style.setProperty('--accent', TRACKS[sel].color);
   box.classList.toggle('pads', sel === 0);
   $('octaves').hidden = sel === 0;
-  $('chordWrap').hidden = sel !== 2 || view === 'laer';
+  $('chordWrap').hidden = $('openProgs').hidden = sel !== 2 || view === 'laer';
   box.replaceChildren();
   if (sel === 0) {
     (narrow.matches ? DRUMS_SHORT : DRUMS).forEach((name, i) => {
@@ -717,7 +718,7 @@ function renderTransport() {
   $('play').classList.toggle('playing', playing);
   $('play').setAttribute('aria-label', playing ? 'Stopp' : 'Spill av');
   $('rec').setAttribute('aria-pressed', recording);
-  markExample();
+  markExample(); markProgression();
   if (!recording) delete $('rec').dataset.count;
   if (!recording && /^(Gjør|Spill!)/.test($('status').textContent)) $('status').textContent = '';
 }
@@ -805,15 +806,15 @@ function syncSetup() {
   renderInstruments();
   $('undo').disabled = !undoStack.length;
 }
-$('bars').onchange = e => {
-  checkpoint();
-  const old = loopLen(), bars = +e.target.value, len = bars * 16;
+$('bars').onchange = e => { checkpoint(); setBars(+e.target.value); changed(); renderAll(); };
+function setBars(bars) {
+  const old = loopLen(), len = bars * 16;
   for (const tr of song.tracks) {
     const base = tr.notes.filter(n => n.t < Math.min(old, len));
     tr.notes = [...base];
     for (let off = old; off < len; off += old) tr.notes.push(...base.map(n => ({ t: n.t + off, d: n.d, n: n.n, v: n.v }))); // lengre loop: gjenta det som er der
   }
-  song.bars = bars; changed(); renderAll();
+  song.bars = bars;
 };
 $('key').onchange = e => { checkpoint(); song.key = +e.target.value; changed(); renderAll(); };
 $('scale').onchange = e => { checkpoint(); song.scale = e.target.value; changed(); renderAll(); };
@@ -892,6 +893,73 @@ Object.entries(EXAMPLES).forEach(([name, x]) => {
   $('examples').append(b);
 });
 
+/* ---------- Akkordrekker ---------- */
+// Trinn i skalaen, én akkord per takt: 0 er grunnakkorden
+const PROGRESSIONS = {
+  minor: [[[0, 5, 2, 6], 'Pop, litt trist'], [[0, 6, 5, 6], 'Driv og rock'], [[5, 6, 0, 0], 'Spenning som løser seg'], [[0, 3, 5, 4], 'Mørk og filmaktig']],
+  major: [[[0, 4, 5, 3], 'Glad pop'], [[0, 5, 3, 4], 'Gammeldags og varm'], [[5, 3, 0, 4], 'Lengselsfull'], [[0, 3, 4, 3], 'Enkel rock']],
+};
+// Start og lengde i 16-deler innenfor hver takt
+const RHYTHMS = { lang: ['Lange', [[0, 16]]], slag: ['Fire slag', [[0, 3], [4, 3], [8, 3], [12, 3]]], synk: ['Synkoper', [[0, 3], [3, 3], [6, 6], [14, 2]]] };
+let progression = -1, rhythm = 'lang', progBrowsing = false;
+const chordMode = () => SCALES[song.scale].parent || song.scale;
+const triad = deg => [0, 2, 4].map(k => mod(song.key + SCALES[chordMode()].pcs[(deg + k) % 7], 12));
+// Hver akkord legges så nær den forrige som mulig, slik en pianist ville gjort
+function voiceChords(degrees) {
+  let prev = null;
+  return degrees.map(deg => {
+    const pcs = triad(deg), options = [];
+    for (let low = 52; low < 64; low++) {
+      const i = pcs.indexOf(low % 12);
+      if (i < 0 || (!prev && i)) continue; // den første starter på grunntonen
+      const b = low + mod(pcs[(i + 1) % 3] - low, 12);
+      options.push([low, b, b + mod(pcs[(i + 2) % 3] - b, 12)]);
+    }
+    const move = o => o.reduce((sum, n, i) => sum + Math.abs(n - prev[i]), 0);
+    return prev = prev ? options.reduce((a, o) => move(o) < move(a) ? o : a) : options[0];
+  });
+}
+function applyProgression(i) {
+  stopRecording();
+  if (!progBrowsing) { checkpoint(); progBrowsing = true; } // angre går tilbake til før man begynte å prøve
+  progression = i;
+  setBars(4);
+  const tr = song.tracks[2];
+  tr.mute = false;
+  tr.notes = voiceChords(PROGRESSIONS[chordMode()][i][0]).flatMap((chord, bar) =>
+    RHYTHMS[rhythm][1].flatMap(([t, d]) => chord.map(n => ({ t: bar * 16 + t, d, n, v: .75 }))));
+  engine.silence(2);
+  applyBuses(); changed(); renderAll(); centerGrid();
+}
+function chooseProgression(i) {
+  if (progression === i && playing) return stop();
+  applyProgression(i);
+  if (!playing) start(); else markProgression();
+}
+function markProgression() {
+  [...$('progs').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === progression); b.classList.toggle('sounding', i === progression && playing); });
+  for (const b of $('rhythms').children) b.setAttribute('aria-pressed', b.dataset.rhythm === rhythm);
+}
+Object.entries(RHYTHMS).forEach(([id, [name]]) => {
+  const b = el('button', '', name);
+  b.dataset.rhythm = id;
+  b.onclick = () => { rhythm = id; if (progression >= 0) applyProgression(progression); markProgression(); };
+  $('rhythms').append(b);
+});
+$('openProgs').onclick = () => {
+  progression = -1; progBrowsing = false;
+  $('progKey').textContent = `${NOTE[song.key]} ${chordMode() === 'major' ? 'dur' : 'moll'}`;
+  $('progs').replaceChildren(...PROGRESSIONS[chordMode()].map(([degrees, mood], i) => {
+    const b = el('button', '', degrees.map(d => nameNotes(triadUp(d))).join(' – '));
+    b.append(el('small', '', mood));
+    b.onclick = () => chooseProgression(i);
+    return b;
+  }));
+  markProgression(); $('progDlg').showModal();
+};
+// Grunntonen nederst, så navnet blir «F» og ikke «F/C»
+const triadUp = deg => { const [a, b, c] = triad(deg); return [a, a + mod(b - a, 12), a + mod(c - a, 12)]; };
+
 // Fullskjerm. Knappen skjules der nettleseren ikke støtter det (bl.a. iPhone)
 const root = document.documentElement;
 const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
@@ -911,6 +979,14 @@ renderFull();
 if (location.protocol.startsWith('http')) {
   const link = el('link'); link.rel = 'manifest'; link.href = 'manifest.webmanifest';
   document.head.append(link);
+  // Lagrer appen og lydene på enheten, så den virker uten nett. Hopper over lydene hvis brukeren sparer data
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.onmessage = e => { if (e.data === 'klar-uten-nett') toast('Beatlab er lagret på enheten og virker nå også uten nett.', 5000); };
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(r => { if (!navigator.connection?.saveData) r.active.postMessage('hent-lyder'); })
+      .catch(() => { /* ikke støttet her; appen virker som før med nett */ }));
+  }
 }
 
 /* ---------- Deling ---------- */
