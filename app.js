@@ -43,7 +43,7 @@ function nameNotes(notes) {
 // En tone: t = start i 16-deler, d = lengde i 16-deler, n = MIDI-tone (eller trommenr.), v = styrke 0-1
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('beatlab.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('beatlab.' + k, JSON.stringify(v)); } catch { /* privat modus / fullt */ } },
+  set(k, v) { try { localStorage.setItem('beatlab.' + k, JSON.stringify(v)); return true; } catch { return false; /* privat modus / fullt */ } },
 };
 const newSong = () => ({
   bpm: 90, swing: 0, bars: 2, key: 0, scale: 'minor', quant: true,
@@ -813,7 +813,7 @@ addEventListener('pointerdown', e => {
 addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); if (narrow.matches) toggleSetup(false); } });
 if (innerWidth >= 1000 && innerHeight >= 700) { $('setup').classList.add('open'); $('openSetup').setAttribute('aria-expanded', true); }
 $('openMidi').onclick = () => { renderMidi(); $('midiDlg').showModal(); };
-$('openSongs').onclick = () => { example = null; browsing = false; $('shareMsg').textContent = ''; markExample(); renderSongs(); $('songsDlg').showModal(); };
+$('openSongs').onclick = () => { example = null; browsing = false; $('shareMsg').textContent = $('backupMsg').textContent = ''; markExample(); renderSongs(); $('songsDlg').showModal(); };
 function renderSongs() {
   const songs = store.get('songs', {});
   $('songList').replaceChildren(...Object.keys(songs).sort().map(name => {
@@ -979,6 +979,11 @@ function wavBlob(buffer) {
   for (let i = 0, at = 44; i < n; i++, at += 4) { v.setInt16(at, ch[0][i] * gain, true); v.setInt16(at + 2, ch[1][i] * gain, true); }
   return new Blob([v], { type: 'audio/wav' });
 }
+function download(blob, name) {
+  const a = el('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 $('saveAudio').onclick = async () => {
   if (isEmpty()) { $('shareMsg').textContent = 'Låta er tom. Lag noe først!'; return; }
   const b = $('saveAudio');
@@ -990,11 +995,57 @@ $('saveAudio').onclick = async () => {
     if (touch.matches && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
-    const a = el('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    download(file, name);
     $('shareMsg').textContent = `Lagret som «${name}».`;
   } catch { $('shareMsg').textContent = 'Klarte ikke å lage lydfilen.'; }
   finally { b.disabled = false; }
+};
+
+/* ---------- Backup ---------- */
+const sameSong = (a, b) => JSON.stringify(sanitizeSong(a).song) === JSON.stringify(sanitizeSong(b).song);
+// Første ledige navn: «Låt», «Låt (2)», «Låt (3)» ...
+function freeName(songs, name) {
+  let free = name;
+  for (let i = 2; songs.has(free); i++) free = `${name} (${i})`;
+  return free;
+}
+const countSongs = n => n === 1 ? '1 låt' : n + ' låter';
+$('backup').onclick = () => {
+  const songs = new Map(Object.entries(store.get('songs', {})));
+  // Ta også med det man holder på med, hvis det ikke er lagret
+  const open = JSON.parse(JSON.stringify(song, clean));
+  if (song.tracks.some(t => t.notes.length) && ![...songs.values()].some(s => sameSong(s, open)))
+    songs.set(freeName(songs, $('songName').value.trim() || 'Ikke lagret'), open);
+  if (!songs.size) { $('backupMsg').textContent = 'Du har ingen låter å ta backup av ennå.'; return; }
+  const now = new Date(), date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const name = `beatlab-backup-${date}.json`;
+  download(new Blob([JSON.stringify({ app: 'beatlab', version: 1, songs: Object.fromEntries(songs) })], { type: 'application/json' }), name);
+  $('backupMsg').textContent = `${countSongs(songs.size)} lagret i «${name}».`;
+};
+$('restore').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = ''; // så samme fil kan velges igjen
+  if (!file) return;
+  let incoming;
+  try {
+    if (file.size > 20e6) throw new Error('For stor');
+    const data = JSON.parse(await file.text());
+    if (data?.app !== 'beatlab' || typeof data.songs !== 'object' || !data.songs) throw new Error('Ikke en backup');
+    incoming = Object.entries(data.songs);
+  } catch { $('backupMsg').textContent = 'Dette er ikke en backup fra Beatlab.'; return; }
+  const songs = new Map(Object.entries(store.get('songs', {})));
+  let added = 0, known = 0, bad = 0;
+  for (const [rawName, raw] of incoming) {
+    const name = rawName.trim().slice(0, 40) || 'Uten navn';
+    let s;
+    try { s = sanitizeSong(raw).song; } catch { bad++; continue; }
+    if ([...songs].some(([n, x]) => (n === name || n.startsWith(name + ' (')) && sameSong(x, s))) { known++; continue; }
+    songs.set(freeName(songs, name), s); added++;
+  }
+  if (added && !store.set('songs', Object.fromEntries(songs))) { $('backupMsg').textContent = 'Det er ikke plass til låtene i nettleseren. Ingenting ble endret.'; return; }
+  renderSongs();
+  $('backupMsg').textContent = [`${countSongs(added)} hentet inn.`, known && `${countSongs(known)} hadde du fra før.`, bad && `${countSongs(bad)} var ødelagt og ble hoppet over.`].filter(Boolean).join(' ');
 };
 
 function renderAll() {

@@ -20,6 +20,7 @@
   <symbol id="i-learn" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3.5 2.7 8.5 2.7 12 0v-5.5"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M12 15V4M7 8.5l5-5 5 5M5 20h14"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
 </svg>
 
@@ -126,6 +127,11 @@
   <h3>Start med en ferdig beat</h3>
   <p>Trykk for å høre, og en gang til for å stoppe. Beaten erstatter det du har åpent, men du kan angre.</p>
   <div id="examples" class="beats"></div>
+  <h3>Backup</h3>
+  <p>Låtene ligger bare i denne nettleseren. Lagre alle i én fil, så kan du hente dem inn igjen her eller på en annen enhet.</p>
+  <div class="row wrap"><button id="backup"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Ta backup</button><button id="restore"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg>Hent inn backup</button></div>
+  <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+  <p id="backupMsg" class="msg" aria-live="polite"></p>
   <p class="credit">Innspilte instrumenter: FluidR3 GM av Frank Wen (<a href="https://creativecommons.org/licenses/by/3.0/us/">CC BY 3.0</a>), tilpasset. Trommer: Virtuosity Drums, VCSL og MckSamplePacks (CC0).</p>
 </dialog>
 
