@@ -51,6 +51,11 @@ h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-right: 7px; }
 .dot.on { background: #7ed06f; }
 
+#full { flex: 0 0 auto; width: 42px; padding: 0; }
+#full svg { width: 20px; height: 20px; vertical-align: middle; }
+#full .exit, .isfull #full .enter { display: none; }
+.isfull #full .exit { display: inline; }
+
 /* Oppsett */
 .setup { display: none; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 12px; background: var(--panel); font-size: 14px; }
 .setup.open { display: flex; }
@@ -162,7 +167,7 @@ dialog p.msg { color: var(--b3); }
   .top { gap: 8px; padding: 8px; }
   .bpm { margin-left: auto; }
   .menus { width: 100%; margin: 0; }
-  .menus button { flex: 1; padding: 0 6px; }
+  .menus button:not(#full) { flex: 1; padding: 0 6px; }
   .tracks { padding: 4px 8px; gap: 4px; }
   .track .pick { font-size: 12px; letter-spacing: -.02em; padding: 0 0 0 5px; text-overflow: clip; }
   .track .mute { width: 22px; }
@@ -185,7 +190,7 @@ dialog p.msg { color: var(--b3); }
   h1 { display: none; }
   .top { padding: 4px 8px; flex-wrap: nowrap; gap: 8px; }
   .menus { width: auto; margin-left: auto; }
-  .menus button { padding: 0 8px; }
+  .menus button:not(#full) { flex: none; padding: 0 8px; }
   .tracks { padding: 3px 8px; }
   .views { padding: 0 8px 4px; }
   button, select { min-height: 34px; }

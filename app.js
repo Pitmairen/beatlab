@@ -774,6 +774,24 @@ Object.entries(EXAMPLES).forEach(([name, x]) => {
   $('examples').append(b);
 });
 
+// Fullskjerm. Knappen skjules der nettleseren ikke støtter det (bl.a. iPhone)
+const root = document.documentElement;
+function renderFull() {
+  const on = !!document.fullscreenElement;
+  root.classList.toggle('isfull', on);
+  $('full').setAttribute('aria-label', on ? 'Avslutt fullskjerm' : 'Fullskjerm');
+  $('full').title = on ? 'Avslutt fullskjerm' : 'Fullskjerm';
+}
+$('full').hidden = !document.fullscreenEnabled;
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
+document.addEventListener('fullscreenchange', renderFull);
+renderFull();
+// Gjør at appen kan installeres på startskjermen. Virker bare fra en nettadresse, ikke fra fil
+if (location.protocol.startsWith('http')) {
+  const link = el('link'); link.rel = 'manifest'; link.href = 'manifest.webmanifest';
+  document.head.append(link);
+}
+
 function renderAll() {
   document.documentElement.style.setProperty('--accent', TRACKS[sel].color);
   $('status').textContent = '';
