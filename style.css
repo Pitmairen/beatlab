@@ -81,6 +81,7 @@ h1 { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight:
 .setup { display: none; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 12px; background: var(--panel); font-size: 14px; }
 .setup.open { display: flex; }
 .setup label { display: flex; align-items: center; gap: 7px; }
+.trackfx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 
 /* Låtdeler */
 .partbar { display: flex; gap: 6px; padding: 4px 12px 0; }
@@ -220,6 +221,8 @@ dialog p.msg { color: var(--b3); }
   .setup.open { display: grid; }
   .setup label:not(.check) { justify-content: space-between; }
   .setup input[type=range] { width: 50%; }
+  #closeSetup { position: sticky; bottom: 0; box-shadow: 0 0 0 14px var(--panel); }
+  .trackfx { display: grid; gap: 14px; padding: 12px 0; border: solid var(--line); border-width: 1px 0; }
 
   .partbar { padding: 0 8px 8px; }
   .tracks { display: flex; padding: 0 8px 8px; gap: 5px; }

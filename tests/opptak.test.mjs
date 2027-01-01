@@ -75,7 +75,7 @@ test('knotter kan kobles til, og tilfeldige signaler tar ikke plassen', async t 
   await learn(); await turn(page, 74, 50, 51); await turn(page, 71, 10, 30);
   await check(page, () => midiMap.cc[71] === 'vol' && midiMap.cc[74] === 'tone');
   await learn(); await turn(page, 74, 10, 30);
-  assert.match(await page.textContent('#learnMsg'), /styrte klang før/);
+  assert.match(await page.textContent('#learnMsg'), /styrte mørk\/lys før/);
 });
 
 test('én tangent gir akkord, og lås holder seg til skalaen', async t => {

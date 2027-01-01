@@ -107,6 +107,16 @@ test('oktavknappene viser hvor man er, og stopper i endene', async t => {
   assert.ok(await page.isDisabled('#octUp')); await check(page, () => Math.max(...keyEls.keys()) <= 127);
 });
 
+test('«Ferdig» i Oppsett er alltid synlig på mobil', async t => {
+  const page = await open(t, [320, 568]);
+  await page.evaluate(() => { $('checkUpdate').hidden = false; toggleSetup(true); });
+  await check(page, () => {
+    const b = $('closeSetup').getBoundingClientRect();
+    return b.bottom <= innerHeight && $('setup').scrollWidth <= $('setup').clientWidth && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === $('closeSetup');
+  });
+  await press(page, '#closeSetup'); assert.equal(await page.isVisible('#setup'), false);
+});
+
 test('logoen viser slagene i takten mens musikken går', async t => {
   const page = await open(t);
   await check(page, () => !$('mark').dataset.beat);

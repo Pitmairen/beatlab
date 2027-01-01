@@ -52,9 +52,9 @@ test('ødelagte og manipulerte lenker slipper ikke inn', async t => {
   const page = await open(t, MOBIL, { hash: '#b=abcd' });
   await page.waitForFunction(() => $('toast').textContent.includes('ødelagt'));
   const s = await page.evaluate(() => sanitizeSong({ bpm: 1e9, swing: 'x', bars: 999, key: -5, scale: '__proto__', tracks: [
-    { inst: 'constructor', vol: 99, notes: [{ t: 0, d: 1, n: 99, v: 1 }, { t: 1, d: 1e9, n: 1, v: 5 }, null, 'x'] }, { inst: '../../x', notes: 'abc' }, null] }).song);
+    { inst: 'constructor', vol: 99, reverb: 'x', echo: 50, notes: [{ t: 0, d: 1, n: 99, v: 1 }, { t: 1, d: 1e9, n: 1, v: 5 }, null, 'x'] }, { inst: '../../x', notes: 'abc' }, null] }).song);
   assert.deepEqual([s.bpm, s.swing, s.bars, s.key, s.scale], [200, 0, 2, 0, 'minor']);
-  assert.deepEqual(s.tracks[0], { inst: 'kit', vol: 1, tone: 1, mute: false, notes: [{ t: 1, d: 32, n: 1, v: 1 }] });
+  assert.deepEqual(s.tracks[0], { inst: 'kit', vol: 1, tone: 1, reverb: .24, echo: 1, mute: false, notes: [{ t: 1, d: 32, n: 1, v: 1 }] });
   assert.equal(s.tracks[1].inst, 'bass');
   // En liten lenke som pakker seg ut til noe enormt
   const error = await page.evaluate(async () => {

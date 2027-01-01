@@ -56,12 +56,17 @@
   <label>Toneart <select id="key"></select></label>
   <label>Skala <select id="scale"></select></label>
   <label>Swing <input id="swing" type="range" min="0" max="0.5" step="0.02"></label>
-  <label>Volum på sporet <input id="vol" type="range" min="0" max="1" step="0.01"></label>
-  <label>Klang på sporet <input id="tone" type="range" min="0" max="1" step="0.01"></label>
   <label class="check"><input id="quant" type="checkbox"> Rett opp timing</label>
   <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
   <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
   <label class="check"><input id="partsOn" type="checkbox"> Låtdeler (vers og refreng)</label>
+  <div class="trackfx" role="group" aria-labelledby="setupTrack">
+    <strong id="setupTrack"></strong>
+    <label>Volum <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+    <label>Mørk/lys <input id="tone" type="range" min="0" max="1" step="0.01"></label>
+    <label>Romklang <input id="reverb" type="range" min="0" max="1" step="0.01"></label>
+    <label>Ekko <input id="echo" type="range" min="0" max="1" step="0.01"></label>
+  </div>
   <button id="checkUpdate" hidden>Se etter ny versjon</button>
   <button id="closeSetup" class="slim">Ferdig</button>
 </section>
@@ -181,7 +186,7 @@
   <div class="row wrap"><button id="learnPads">Lær padsene</button><button id="resetMidi">Nullstill</button></div>
   <h3>Knotter</h3>
   <p>Velg hva en knott skal styre, og vri på den. Den virker på sporet du har valgt.</p>
-  <div class="row wrap"><button id="learnTone">Klang</button><button id="learnVol">Volum</button></div>
+  <div class="row wrap"><button id="learnVol">Volum</button><button id="learnTone">Mørk/lys</button><button id="learnReverb">Romklang</button><button id="learnEcho">Ekko</button></div>
   <p id="learnMsg" class="msg" aria-live="polite"></p>
   <p id="knobInfo">Vri på en knott for å se hva appen mottar.</p>
   <h3>Uten MIDI-keyboard</h3>

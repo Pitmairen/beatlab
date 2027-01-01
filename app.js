@@ -45,7 +45,10 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('beatlab.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('beatlab.' + k, JSON.stringify(v)); return true; } catch { return false; /* privat modus / fullt */ } },
 };
-const newSong = () => ({
+// Låter laget før romklang og ekko kunne stilles, får mengden de alltid har hatt
+const FX = [{ reverb: .24, echo: 0 }, { reverb: .15, echo: 0 }, { reverb: .47, echo: 0 }, { reverb: .47, echo: 0 }];
+const withFx = s => { s.tracks.forEach((tr, i) => { tr.reverb ??= FX[i].reverb; tr.echo ??= FX[i].echo; }); return s; };
+const newSong = () => withFx({
   bpm: 90, swing: 0, bars: 2, key: 0, scale: 'minor', quant: true,
   tracks: [
     { inst: 'kit', vol: .8, tone: 1, mute: false, notes: [] },
@@ -189,7 +192,7 @@ function exampleSong(x) {
   return s;
 }
 
-let song = store.get('song', null) || exampleSong(EXAMPLES['Hip-hop']);
+let song = withFx(store.get('song', null) || exampleSong(EXAMPLES['Hip-hop']));
 let sel = 0, page = 0, view = 'lag', kbLow = 60, noteLen = 2;
 let ui = { keys: false, lock: false, chord: true, click: true, parts: false, ...store.get('ui', {}) };
 const loopLen = () => song.bars * 16;
@@ -209,13 +212,16 @@ function saveNow() { store.set('song', JSON.parse(JSON.stringify(song, clean)));
 addEventListener('pagehide', saveNow);
 
 const engine = new Engine(TRACKS.length);
-const applyBuses = () => song.tracks.forEach((t, i) => engine.setBus(i, t.vol, t.tone));
+const applyBuses = (e = engine, instant = false) => {
+  song.tracks.forEach((t, i) => { e.setBus(i, t.vol, t.tone, instant); e.setFx(i, t.reverb, t.echo, instant); });
+  e.setEchoTime(60 / song.bpm / 4, instant);
+};
 function loadSounds() {
   engine.kit = song.tracks[0].inst;
   for (const tr of song.tracks) engine.load(tr.inst).catch(() => { $('status').textContent = 'Fikk ikke lastet lyden. Bruker en synthlyd i stedet.'; });
 }
 function loadSong(s) {
-  song = s; page = 0; loadSounds();
+  song = withFx(s); page = 0; loadSounds();
   // Ble låtdeler slått på av en låt som hadde flere, slås de av igjen når man går videre til en vanlig loop
   if (ui.partsAuto && !(s.parts?.length > 1)) { ui.parts = ui.partsAuto = false; store.set('ui', ui); }
   ensureParts();
@@ -433,7 +439,7 @@ function onMidi(e) {
   else if (type === 0xe0) engine.bend.offset.setTargetAtTime((((d2 << 7) | d1) - 8192) / 8192 * 200, engine.now, .005);
   else if (type === 0xb0) onController(d1, d2);
 }
-const KNOB_NAMES = { tone: 'klang', vol: 'volum' };
+const KNOB_NAMES = { vol: 'volum', tone: 'mørk/lys', reverb: 'romklang', echo: 'ekko' }, FADERS = Object.keys(KNOB_NAMES);
 // Ikke knotter: bankvalg, tillegg til andre meldinger, og 120-127 som er kommandoer
 const isKnob = cc => cc < 120 && ![0, 6, 32, 38, 96, 97, 98, 99, 100, 101].includes(cc);
 function onController(cc, value) {
@@ -453,7 +459,7 @@ function onController(cc, value) {
   if (target) {
     song.tracks[sel][target] = value / 127;
     applyBuses(); changed(); syncSetup();
-    if (!$('midiDlg').open) toast(`${target === 'vol' ? 'Volum' : 'Klang'} på ${TRACKS[sel].name.toLowerCase()}: ${Math.round(value / 1.27)} %`, 1200);
+    if (!$('midiDlg').open) toast(`${KNOB_NAMES[target][0].toUpperCase() + KNOB_NAMES[target].slice(1)} på ${TRACKS[sel].name.toLowerCase()}: ${Math.round(value / 1.27)} %`, 1200);
   } else if (cc === 64) setSustain(value >= 64);
   else if (cc === 120 || cc === 123) releaseAll();
   else if (cc === 1) engine.vibrato.gain.setTargetAtTime(value / 127 * 45, engine.now, .01);
@@ -496,8 +502,8 @@ function renderMidi(error) {
 }
 $('midiConnect').onclick = connectMidi;
 $('learnPads').onclick = () => { connectMidiIfNeeded(); learn = { pads: 0 }; $('learnMsg').textContent = 'Slå på paden for: ' + DRUMS[0]; };
-$('learnTone').onclick = () => { connectMidiIfNeeded(); learn = { cc: 'tone' }; $('learnMsg').textContent = 'Vri på knotten som skal styre klangen.'; };
-$('learnVol').onclick = () => { connectMidiIfNeeded(); learn = { cc: 'vol' }; $('learnMsg').textContent = 'Vri på knotten som skal styre volumet.'; };
+for (const [id, cc] of [['learnVol', 'vol'], ['learnTone', 'tone'], ['learnReverb', 'reverb'], ['learnEcho', 'echo']])
+  $(id).onclick = () => { connectMidiIfNeeded(); learn = { cc }; $('learnMsg').textContent = `Vri på knotten som skal styre ${KNOB_NAMES[cc]}.`; };
 $('resetMidi').onclick = () => { midiMap = structuredClone(MIDI_DEFAULT); learn = null; store.set('midi', midiMap); $('learnMsg').textContent = 'Nullstilt.'; };
 $('midiDlg').addEventListener('close', () => { if (learn?.pads) store.set('midi', midiMap); learn = null; $('learnMsg').textContent = ''; });
 function connectMidiIfNeeded() { if (!midi) connectMidi(); }
@@ -866,7 +872,7 @@ function undo() {
 $('undo').onclick = undo;
 
 let bpmRepeat;
-const setBpm = b => { song.bpm = Math.max(50, Math.min(200, b)); if (playing) rebase(); else stepDur = 60 / song.bpm / 4; $('bpm').textContent = song.bpm; changed(); };
+const setBpm = b => { song.bpm = Math.max(50, Math.min(200, b)); if (playing) rebase(); else stepDur = 60 / song.bpm / 4; engine.setEchoTime(stepDur); $('bpm').textContent = song.bpm; changed(); };
 for (const [id, d] of [['bpmDown', -1], ['bpmUp', 1]]) {
   $(id).onclick = e => { if (e.detail === 0) setBpm(song.bpm + d); }; // tastatur
   $(id).onpointerdown = () => { setBpm(song.bpm + d); clearTimeout(bpmRepeat); const go = () => { setBpm(song.bpm + d); bpmRepeat = setTimeout(go, 60); }; bpmRepeat = setTimeout(go, 400); };
@@ -927,7 +933,8 @@ function syncSetup() {
   $('bpm').textContent = song.bpm;
   $('bars').value = song.bars; $('key').value = song.key; $('scale').value = song.scale;
   $('swing').value = song.swing; $('quant').checked = song.quant;
-  $('vol').value = tr.vol; $('tone').value = tr.tone;
+  for (const p of FADERS) $(p).value = tr[p];
+  $('setupTrack').textContent = TRACKS[sel].name;
   $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord; $('partsOn').checked = ui.parts;
   $('lenWrap').hidden = sel === 0;
   renderInstruments();
@@ -947,7 +954,7 @@ $('key').onchange = e => { checkpoint(); song.key = +e.target.value; changed(); 
 $('scale').onchange = e => { checkpoint(); song.scale = e.target.value; changed(); renderAll(); };
 $('swing').oninput = e => { song.swing = +e.target.value; changed(); };
 $('quant').onchange = e => { song.quant = e.target.checked; changed(); paint(); };
-for (const p of ['vol', 'tone']) $(p).oninput = e => { song.tracks[sel][p] = +e.target.value; applyBuses(); changed(); };
+for (const p of FADERS) $(p).oninput = e => { song.tracks[sel][p] = +e.target.value; applyBuses(); changed(); };
 $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); renderKeys(); };
 $('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
 $('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui); };
@@ -1288,7 +1295,7 @@ function sanitizeSong(x) {
   s.tracks.forEach((tr, i) => {
     const from = x.tracks[i] || {};
     if (typeof from.inst === 'string' && Object.hasOwn(i ? INSTRUMENTS : KITS, from.inst)) tr.inst = from.inst;
-    tr.vol = num(from.vol, 0, 1, tr.vol); tr.tone = num(from.tone, 0, 1, 1); tr.mute = from.mute === true;
+    tr.vol = num(from.vol, 0, 1, tr.vol); tr.tone = num(from.tone, 0, 1, 1); tr.reverb = num(from.reverb, 0, 1, tr.reverb); tr.echo = num(from.echo, 0, 1, 0); tr.mute = from.mute === true;
     tr.notes = notes(from.notes, i, s.bars * 16);
   });
   if (Array.isArray(x.parts) && x.parts.length > 1) {
@@ -1345,10 +1352,11 @@ async function renderWav() {
   const sd = 60 / song.bpm / 4, len = loopLen(), all = wholeSong();
   const steps = all ? song.order.reduce((sum, p) => sum + partLen(p), 0) : len * Math.max(1, Math.round(30 / (len * sd)));
   const rate = engine.ctx.sampleRate;
-  const ctx = new OfflineAudioContext(2, Math.ceil((steps * sd + 2) * rate), rate);
+  const tail = song.tracks.some(t => t.echo && t.notes.length) || all ? Math.max(2, 18 * sd) : 2; // så ekkoet får dø ut
+  const ctx = new OfflineAudioContext(2, Math.ceil((steps * sd + tail) * rate), rate);
   const off = new Engine(TRACKS.length, ctx);
   off.samples = engine.samples; off.kit = song.tracks[0].inst;
-  song.tracks.forEach((t, i) => off.setBus(i, t.vol, t.tone, true));
+  applyBuses(off, true);
   // Tonene legges inn én takt om gangen mens det rendres. Legges alle inn på forhånd, blir lange låter svært trege
   const addBar = from => { for (let k = from; k < Math.min(from + 16, steps); k++) scheduleStep(off, k, k * sd, place(k, all), true); };
   addBar(0);

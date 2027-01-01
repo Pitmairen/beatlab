@@ -91,6 +91,15 @@ class Engine {
     reverb.buffer = ir;
     reverb.connect(this.master);
 
+    // Ekko: hver gjentakelse er svakere og litt mørkere enn den forrige. Felles for sporene, som sender hver sin mengde
+    this.delay = c.createDelay(1);
+    const damp = c.createBiquadFilter(), thin = c.createBiquadFilter(), again = c.createGain();
+    damp.type = 'lowpass'; damp.frequency.value = 3800; damp.Q.value = 0;
+    thin.type = 'highpass'; thin.frequency.value = 180; thin.Q.value = 0;
+    again.gain.value = .42;
+    this.delay.connect(damp).connect(thin).connect(this.master);
+    thin.connect(again).connect(this.delay);
+
     // Pitch bend og vibrato påvirker bare det som spilles live
     this.bend = c.createConstantSource(); this.bend.offset.value = 0; this.bend.start();
     const lfo = c.createOscillator(); lfo.frequency.value = 5.5; lfo.start();
@@ -98,11 +107,11 @@ class Engine {
     lfo.connect(this.vibrato);
 
     this.buses = Array.from({ length: trackCount }, (_, i) => {
-      const filter = c.createBiquadFilter(), vol = c.createGain(), send = c.createGain();
+      const filter = c.createBiquadFilter(), vol = c.createGain(), send = c.createGain(), echo = c.createGain();
       filter.type = 'lowpass'; filter.frequency.value = 18000;
-      send.gain.value = i === 0 ? .05 : i === 1 ? .02 : .2;
-      filter.connect(vol); vol.connect(this.master); vol.connect(send).connect(reverb);
-      return { input: filter, filter, vol, voices: new Set() };
+      send.gain.value = echo.gain.value = 0;
+      filter.connect(vol); vol.connect(this.master); vol.connect(send).connect(reverb); vol.connect(echo).connect(this.delay);
+      return { input: filter, filter, vol, send, echo, voices: new Set() };
     });
   }
 
@@ -114,6 +123,17 @@ class Engine {
     if (instant) { b.vol.gain.value = volume * volume * 1.5; b.filter.frequency.value = 150 * Math.pow(120, tone); return; }
     b.vol.gain.setTargetAtTime(volume * volume * 1.5, this.now, .015);
     b.filter.frequency.setTargetAtTime(150 * Math.pow(120, tone), this.now, .015);
+  }
+
+  // Mengden av hver effekt, 0 til 1
+  setFx(i, reverb, echo, instant) {
+    const b = this.buses[i], set = (p, v) => instant ? p.value = v : p.setTargetAtTime(v, this.now, .015);
+    set(b.send.gain, reverb * reverb * .9); set(b.echo.gain, echo * echo * .8);
+  }
+  // Tre sekstendeler mellom hvert ekko, så det havner mellom slagene
+  setEchoTime(step, instant) {
+    const s = Math.min(1, step * 3), p = this.delay.delayTime;
+    if (instant) p.value = s; else p.setTargetAtTime(s, this.now, .03);
   }
 
   silence(i) { for (const v of [...this.buses[i].voices]) if (!v.live) v.kill(); }
