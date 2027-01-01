@@ -499,14 +499,15 @@ function showPlayhead(step) {
 })();
 
 /* ---------- Tangenter og pads ---------- */
-let keyEls = new Map(), pcOctave = 60;
+// keyList har alle tangentene; samme tone kan finnes i begge rader
+let keyList = [], keyEls = new Map(), pcOctave = 60;
 function renderKeys() {
   const box = $('keys');
   document.body.classList.toggle('showkeys', ui.keys);
   $('keysToggle').querySelector('use').setAttribute('href', sel ? '#i-keys' : '#i-grid');
   $('keysToggle').lastElementChild.textContent = ui.keys ? 'Skjul' : sel ? 'Vis tangenter' : 'Vis trommepads';
   $('keysToggle').setAttribute('aria-expanded', ui.keys);
-  keyEls = new Map();
+  keyEls = new Map(); keyList = [];
   box.style.setProperty('--accent', TRACKS[sel].color);
   box.classList.toggle('pads', sel === 0);
   $('octaves').hidden = sel === 0;
@@ -523,22 +524,26 @@ function renderKeys() {
   const isWhite = n => !NOTE[mod(n, 12)].includes('#');
   const isMain = n => onlyScale ? inScale(n) : isWhite(n);
   const count = Math.max(8, Math.min(29, Math.floor(box.clientWidth / 42)));
-  const main = [];
   kbLow = Math.max(24, Math.min(96, kbLow));
-  let n = kbLow;
-  for (; main.length < count && n < 128; n++) if (isMain(n)) main.push(n);
-  const w = 100 / main.length;
-  main.forEach((m, i) => {
-    const k = el('div', 'key w' + (inScale(m) ? ' in' : ''), NOTE[m % 12]);
-    k.style.left = i * w + '%'; k.style.width = w + '%'; k.dataset.n = m;
-    keyEls.set(m, k); box.append(k);
-    const next = m + 1;
-    if (!onlyScale && !isWhite(next) && i < main.length - 1) {
-      const b = el('div', 'key b' + (inScale(next) ? ' in' : ''), w * box.clientWidth / 100 > 44 ? NOTE[next % 12] : '');
-      b.style.left = (i + 1) * w - w * .31 + '%'; b.style.width = w * .62 + '%'; b.dataset.n = next;
-      keyEls.set(next, b); box.append(b);
-    }
-  });
+  // Høy, smal skjerm: to rader med en oktav mellom i stedet for lange, strakte tangenter. Lyseste rad øverst
+  const rows = view === 'spill' && narrow.matches && box.clientHeight >= 300 ? 2 : 1;
+  for (let r = rows - 1; r >= 0; r--) {
+    const row = el('div', 'kbrow'), main = [];
+    for (let n = kbLow + r * 12; main.length < count && n < 128; n++) if (isMain(n)) main.push(n);
+    const w = 100 / main.length;
+    const add = (n, cls, text, left, width) => {
+      const k = el('div', `key ${cls}${inScale(n) ? ' in' : ''}`, text);
+      k.style.left = left + '%'; k.style.width = width + '%'; k.dataset.n = n;
+      keyEls.set(n, k); keyList.push([n, k]); row.append(k);
+    };
+    main.forEach((m, i) => {
+      add(m, 'w', NOTE[m % 12] + (rows > 1 && m % 12 === 0 ? m / 12 - 1 : ''), i * w, w);
+      const next = m + 1;
+      if (!onlyScale && !isWhite(next) && i < main.length - 1)
+        add(next, 'b', w * box.clientWidth / 100 > 44 ? NOTE[next % 12] : '', (i + 1) * w - w * .31, w * .62);
+    });
+    box.append(row);
+  }
   showHeld(); showTarget();
 }
 function flash(n) {
@@ -552,7 +557,7 @@ function showHeld(focus) {
   // Følg med hvis keyboardet spiller utenfor det som vises
   if (focus != null && !keyEls.has(focus)) { kbLow = Math.floor(focus / 12) * 12; renderKeys(); }
   const all = [...held.values()].flatMap(h => h.notes), down = new Set(all);
-  for (const [n, k] of keyEls) k.classList.toggle('down', down.has(n));
+  for (const [n, k] of keyList) k.classList.toggle('down', down.has(n));
   if (all.length) $('status').textContent = nameNotes(all);
 }
 const pointers = new Map();
@@ -634,7 +639,7 @@ function renderLesson() {
 function showTarget() {
   const t = view === 'laer' ? LESSONS[lesson].steps[lessonPos] || [] : [];
   const exact = t.every(n => keyEls.has(n)), pcs = t.map(n => n % 12);
-  for (const [n, k] of keyEls) k.classList.toggle('target', sel > 0 && (exact ? t.includes(n) : pcs.includes(n % 12)));
+  for (const [n, k] of keyList) k.classList.toggle('target', sel > 0 && (exact ? t.includes(n) : pcs.includes(n % 12)));
 }
 // Alle oktaver godtas, så øvelsene virker også på små keyboard
 function lessonInput(n) {
