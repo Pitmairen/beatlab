@@ -7,12 +7,15 @@ const DRUMS_SHORT = ['Bass', 'Skarp', 'Klapp', 'Hi-hat', 'Åpen', 'Tam', 'Kant',
 // osc: [bølgeform, frekvensforhold, detune i cent, styrke]. a/d/s/r: attack, decay, sustain, release.
 // q: resonans i filteret. drop/dropTime: tonehøyden starter drop ganger for høyt og glir ned.
 // lfo: [fart i Hz, cent på tonehøyden, cent på filteret] gir vibrato eller wobble.
+// pad: et mykt lag bak lyden med egen styrkekurve, som bygger seg opp etter anslaget og henger igjen etterpå.
 // cut: filterets startfrekvens som multiplum av tonen, env: hvor mye filteret åpner seg i anslaget.
 const INSTRUMENTS = {
   piano: { name: 'El-piano', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 3, .15]], fm: { ratio: 1, index: 1.6, decay: .5 }, a: .003, d: 1.6, s: .12, r: .25, gain: .34, cut: 14, env: 0 },
   pad: { name: 'Pad', group: 'Myke', osc: [['sawtooth', 1, -9, .5], ['sawtooth', 1, 9, .5], ['triangle', .5, 0, .4]], a: .18, d: .6, s: .8, r: .7, gain: .17, cut: 4, env: 1 },
   organ: { name: 'Orgel', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 0, .6], ['sine', 3, 0, .35], ['sine', .5, 0, .5]], a: .008, d: .1, s: .95, r: .07, gain: .15, cut: 20, env: 0 },
   pluck: { name: 'Pluck', group: 'Lead', osc: [['sawtooth', 1, 0, .6], ['square', 1, 6, .4]], a: .002, d: .35, s: .02, r: .15, gain: .26, cut: 2, env: 8 },
+  pizz: { name: 'Pizzicato', group: 'Lead', osc: [['triangle', 1, -5, .7], ['sawtooth', 1, 6, .35], ['triangle', 2, 4, .3]], fm: { ratio: 3, index: 1.4, decay: .04 }, q: 1.5, a: .002, d: .42, s: .03, r: .35, gain: .4, cut: 2.5, env: 9,
+    pad: { osc: [['sawtooth', 1, -11, .5], ['sawtooth', 1, 11, .5], ['sine', 1, 0, .5]], a: .11, r: 1.5, gain: .22, cut: 3.5 } },
   lead: { name: 'Synth-lead', group: 'Lead', osc: [['sawtooth', 1, -6, .5], ['square', 1, 6, .4]], a: .008, d: .2, s: .7, r: .12, gain: .2, cut: 6, env: 4 },
   chip: { name: '8-bit', group: 'Lead', osc: [['square', 1, 0, 1]], a: .002, d: .15, s: .6, r: .04, gain: .14, cut: 30, env: 0 },
   bass: { name: 'Synthbass', group: 'Bass', osc: [['sawtooth', 1, 0, .7], ['square', .5, 0, .4]], a: .004, d: .25, s: .55, r: .08, gain: .42, cut: 3, env: 7 },
@@ -188,7 +191,9 @@ class Engine {
     // Samme tone fra loopen og fra spilleren samtidig blir dobbelt så sterk, så bare én får klinge
     for (const v of [...b.voices]) {
       if (v.midi !== midi) continue;
-      if (live) v.kill();
+      if (v.fade && v.released) v.fade(t); // bare en hale igjen, så den nye tonen får overta mykt
+      else if (v.fade === null) continue; // er alt på vei ut
+      else if (live) v.kill();
       else if (v.live && !v.released) return null;
     }
     const amp = c.createGain(), out = c.createGain(), flt = c.createBiquadFilter();
@@ -232,6 +237,20 @@ class Engine {
       l.start(t);
       oscs.push(l);
     }
+    const pad = !set && p.pad, padAmp = pad && c.createGain();
+    if (pad) {
+      const soft = c.createBiquadFilter();
+      soft.type = 'lowpass'; soft.Q.value = 0; soft.frequency.value = lim(f * pad.cut);
+      padAmp.gain.setValueAtTime(0, t);
+      padAmp.gain.linearRampToValueAtTime(pad.gain * (.3 + .7 * vel), t + pad.a);
+      soft.connect(padAmp).connect(out);
+      for (const [type, ratio, det, g] of pad.osc) {
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = type; o.frequency.value = f * ratio; o.detune.value = det; og.gain.value = g;
+        if (live) { this.bend.connect(o.detune); this.vibrato.connect(o.detune); }
+        o.connect(og).connect(soft); o.start(t); oscs.push(o);
+      }
+    }
     const stopAll = at => oscs.forEach(o => o.stop(at));
     const voice = {
       live, midi, released: false,
@@ -239,8 +258,10 @@ class Engine {
         voice.released = true;
         at = Math.max(at, t + p.a);
         amp.gain.setTargetAtTime(0, at, p.r / 3);
-        stopAll(at + p.r * 2.5);
+        if (pad) padAmp.gain.setTargetAtTime(0, Math.max(at, t + pad.a), pad.r / 3);
+        stopAll(at + Math.max(p.r, pad ? pad.a + pad.r : 0) * 2.5);
       },
+      fade: pad && (at => { voice.fade = null; padAmp.gain.setTargetAtTime(0, at, .06); stopAll(at + .3); }), // bare én gang, ellers lever den for lenge
       kill: () => { out.gain.setTargetAtTime(0, this.now, .008); stopAll(this.now + .06); },
     };
     b.voices.add(voice);

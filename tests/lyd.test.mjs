@@ -138,3 +138,22 @@ test('instrumentene er stemt og omtrent like sterke', async t => {
   t.diagnostic(all.map(x => `${x.id} ${x.db.toFixed(0)}`).join(', '));
   assert.deepEqual(all.filter(x => ![0, 7].includes(x.pc) || x.db < -42 || x.db > -16), []);
 });
+
+test('Pizzicato har et mykt lag som henger igjen, men som ikke hoper seg opp', async t => {
+  const page = await open(t);
+  const r = await page.evaluate(async () => {
+    const play = async (id, hits) => {
+      const ctx = new OfflineAudioContext(1, 48000 * 5, 48000), e = new Engine(4, ctx);
+      e.setBus(3, .7, 1, true);
+      for (let i = 0; i < hits; i++) e.note(3, id, 64, .8, i * .25, .1, false);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      return (from, to) => { let s = 0; for (let i = from * 48000 | 0; i < to * 48000; i++) s += d[i] ** 2; return 10 * Math.log10(s / ((to - from) * 48000) + 1e-12); };
+    };
+    const one = await play('pizz', 1), pluck = await play('pluck', 1), many = await play('pizz', 12);
+    return { attack: one(0, .1), tail: one(.5, .8), end: one(4.5, 5), pluckTail: pluck(.5, .8), second: many(.25, .5), last: many(2.75, 3) };
+  });
+  t.diagnostic(JSON.stringify(r));
+  assert.ok(r.tail > r.pluckTail + 20 && r.tail > r.attack - 25 && r.tail < r.attack - 4, 'laget skal høres, men ligge bak');
+  assert.ok(r.end < -80, 'og det skal dø ut');
+  assert.ok(Math.abs(r.last - r.second) < 2, 'gjentatte toner skal ikke bli sterkere og sterkere');
+});
