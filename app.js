@@ -275,6 +275,7 @@ function stop() {
   TRACKS.forEach((_, i) => engine.silence(i));
   renderTransport(); showPlayhead(-1); showPart(-1);
   delete $('mark').dataset.beat;
+  offerUpdate();
 }
 function startRecording() {
   setPlayAll(false); // opptak går alltid på den delen man ser
@@ -1210,13 +1211,40 @@ $('full').hidden = !document.fullscreenEnabled;
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
 document.addEventListener('fullscreenchange', renderFull);
 renderFull();
+/* ---------- Ny versjon ---------- */
+// En app på telefonen kan ligge åpen i dagevis uten å lastes på nytt, så den ser etter ny versjon når den hentes fram
+let updateReady = false, updateSnoozed = false, askedForUpdate = false, lastUpdateCheck = Date.now();
+function checkForUpdate() {
+  lastUpdateCheck = Date.now();
+  navigator.serviceWorker?.ready.then(r => r.active.postMessage('se-etter-ny'));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  updateSnoozed = false; offerUpdate();
+  if (!updateReady && Date.now() - lastUpdateCheck > 10 * 60000) checkForUpdate();
+});
+// Linjen flytter på knappene, så den venter til musikken er stoppet
+function offerUpdate() {
+  if (!updateReady || updateSnoozed || playing || held.size || !$('update').hidden) return;
+  $('update').hidden = false; renderAll();
+}
+$('checkUpdate').onclick = () => { if (updateReady) { updateSnoozed = false; return offerUpdate(); } askedForUpdate = true; checkForUpdate(); };
+$('updateNow').onclick = () => { stop(); saveNow(); location.reload(); };
+$('updateLater').onclick = () => { updateSnoozed = true; $('update').hidden = true; renderAll(); };
 // Gjør at appen kan installeres på startskjermen. Virker bare fra en nettadresse, ikke fra fil
 if (location.protocol.startsWith('http')) {
   const link = el('link'); link.rel = 'manifest'; link.href = 'manifest.webmanifest';
   document.head.append(link);
   // Lagrer appen og lydene på enheten, så den virker uten nett. Hopper over lydene hvis brukeren sparer data
   if (navigator.serviceWorker) {
-    navigator.serviceWorker.onmessage = e => { if (e.data === 'klar-uten-nett') toast('Beatlab er lagret på enheten og virker nå også uten nett.', 5000); };
+    navigator.serviceWorker.onmessage = ({ data }) => {
+      if (data === 'klar-uten-nett') toast('Beatlab er lagret på enheten og virker nå også uten nett.', 5000);
+      if (data === 'ny-versjon') { updateReady = true; askedForUpdate = false; offerUpdate(); }
+      if (askedForUpdate && data === 'ingen-ny') toast('Du har den nyeste versjonen.', 4000);
+      if (askedForUpdate && data === 'ingen-kontakt') toast('Fikk ikke kontakt med nettet. Prøv igjen senere.', 4000);
+      if (data.startsWith('ingen-')) askedForUpdate = false;
+    };
+    $('checkUpdate').hidden = false;
     addEventListener('load', () => navigator.serviceWorker.register('sw.js')
       .then(() => navigator.serviceWorker.ready)
       .then(r => { if (!navigator.connection?.saveData) r.active.postMessage('hent-lyder'); })

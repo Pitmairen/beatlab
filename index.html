@@ -24,6 +24,9 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
 </svg>
 
+<div id="update" class="update" role="status" hidden>
+  <span>Ny versjon er klar</span><button id="updateNow">Oppdater</button><button id="updateLater">Senere</button>
+</div>
 <header class="top">
   <h1><span id="mark" class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Beatlab</h1>
   <div class="transport">
@@ -59,6 +62,7 @@
   <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
   <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
   <label class="check"><input id="partsOn" type="checkbox"> Låtdeler (vers og refreng)</label>
+  <button id="checkUpdate" hidden>Se etter ny versjon</button>
   <button id="closeSetup" class="slim">Ferdig</button>
 </section>
 

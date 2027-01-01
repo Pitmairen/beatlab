@@ -7,13 +7,34 @@ const fresh = url => new Request(url, { cache: 'no-cache' });
 
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(fresh))));
+  e.waitUntil(Promise.all(FILES.map(p => fetchAndStore(p))));
 });
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // Andre sider på samme adresse kan ha egne lagre, så bare våre gamle ryddes bort
   for (const k of await caches.keys()) if (k.startsWith('beatlab-') && k !== APP && k !== SOUNDS) await caches.delete(k);
   await self.clients.claim();
 })()));
+
+// Henter en fil og lagrer den. Er den endret, kjører sidene som alt er åpne en gammel versjon, og får beskjed.
+// upToDate er siden som akkurat nå laster den nye filen, og som derfor ikke trenger beskjeden
+async function fetchAndStore(path, upToDate) {
+  const res = await fetch(fresh(path));
+  if (!res.ok) throw new Error(res.status);
+  const cache = await caches.open(APP), old = await cache.match(path);
+  const changed = !!old && !same(await old.arrayBuffer(), await res.clone().arrayBuffer());
+  if (!old || changed) await cache.put(path, res.clone());
+  if (changed) for (const c of await self.clients.matchAll({ includeUncontrolled: true })) if (c.id !== upToDate?.()) c.postMessage('ny-versjon');
+  return { res, changed };
+}
+function same(a, b) {
+  const x = new Uint8Array(a), y = new Uint8Array(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+self.addEventListener('message', e => {
+  if (e.data === 'se-etter-ny') e.waitUntil(Promise.all(FILES.map(p => fetchAndStore(p))).then(
+    all => { if (!all.some(x => x.changed)) e.source.postMessage('ingen-ny'); },
+    () => e.source.postMessage('ingen-kontakt')));
+});
 
 // Siden ber om lydpakkene når den er ferdig lastet, så de ikke forsinker oppstarten
 self.addEventListener('message', e => {
@@ -42,16 +63,13 @@ async function sound(path) {
 let slowUntil = 0;
 async function appFile(e, path) {
   const cache = await caches.open(APP);
-  const net = fetch(fresh(path)).then(async res => {
-    if (!res.ok) throw new Error(res.status);
-    await cache.put(path, res.clone());
-    return res;
-  });
+  let usedSaved = false;
+  const net = fetchAndStore(path, () => usedSaved ? null : e.clientId || e.resultingClientId).then(x => x.res);
   e.waitUntil(net.catch(() => {}));
   const saved = await cache.match(path);
   if (!saved) return net;
   // Med svært dårlig dekning er det bedre å starte med kopien enn å vente
   // Har én fil ventet forgjeves, slipper de neste å gjøre det
-  if (Date.now() < slowUntil) return saved;
-  return Promise.race([net.catch(() => saved), new Promise(r => setTimeout(() => { slowUntil = Date.now() + 15000; r(saved); }, 4000))]);
+  if (Date.now() < slowUntil) { usedSaved = true; return saved; }
+  return Promise.race([net.catch(() => saved), new Promise(r => setTimeout(() => { slowUntil = Date.now() + 15000; usedSaved = true; r(saved); }, 4000))]);
 }

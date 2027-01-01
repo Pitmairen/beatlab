@@ -37,6 +37,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; m
 .ic { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .slim { display: none; } /* vises bare på smale skjermer */
 
+/* Ny versjon */
+.update { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--b3); color: #1d1a18; font-weight: 700; }
+.update span { flex: 1; }
+.update button { border-color: #1d1a18; background: none; }
+#updateNow { background: #1d1a18; color: var(--text); }
+.edge .update { padding-left: 24px; padding-right: 24px; }
+
 /* Topp */
 .top { display: flex; align-items: center; gap: 8px 16px; padding: 8px 12px; flex-wrap: wrap; }
 h1 { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
