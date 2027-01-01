@@ -12,11 +12,14 @@ Sett `VIS=1` for å se nettleseren mens testene går.
 
 | Fil | Sjekker |
 |---|---|
-| `lyd` | Klipping, volum på beatene, lydfil, toner som treffer samtidig |
+| `lyd` | Klipping, volum på beatene og trommesettene, lydfil, toner som treffer samtidig |
+| `instrumenter` | Stemming og styrke, og det som er spesielt for hver lyd |
 | `opptak` | Opptak, angre, MIDI, pads, knotter, pedal, øvelser |
 | `later` | Lagring, ferdige beater, delte lenker, backup |
 | `skjerm` | At alt får plass, meny, faner og runde hjørner |
 | `akkorder` | Akkordrekker i alle tonearter |
+| `bass` | Basslinjer, og at akkordene blir lest riktig |
+| `effekter` | Romklang, ekko, pumping og filtersveip |
 | `deler` | Låtdeler: bytte, rekkefølge, opptak, deling og lydfil |
 | `uten-nett` | Service worker |
 

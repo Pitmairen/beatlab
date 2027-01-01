@@ -57,8 +57,8 @@ const INSTRUMENTS = {
   slap: { name: 'Slapbass', sampled: true, fallback: 'bass', a: .002, r: .08, gain: 1 },
   sax: { name: 'Saksofon', sampled: true, fallback: 'lead', a: .01, r: .15, gain: .32 },
   shaku: { name: 'Shakuhachi', sampled: true, fallback: 'flute', a: .01, r: .25, gain: .34 },
-  // from: lages av en annen innspilling, se vintage(). scoop: hvor langt under tonen den starter, i halvtoner
-  samplerflute: { name: 'Sampler-fløyte', sampled: true, from: 'shaku', scoop: 2, fallback: 'flute', a: .003, r: .35, gain: .34 },
+  // from og make: lages av en annen innspilling, se vintage(). scoop: hvor langt under tonen den starter, i halvtoner
+  samplerflute: { name: 'Sampler-fløyte', sampled: true, from: 'shaku', make: 'vintage', scoop: 2, fallback: 'flute', a: .003, r: .35, gain: .34 },
   marimba: { name: 'Marimba', sampled: true, fallback: 'kalimba', a: .002, r: .4, gain: .45 },
   orchhit: { name: 'Orkesterstøt', sampled: true, fallback: 'stab', a: .002, r: .3, gain: .45 },
 };
@@ -67,6 +67,10 @@ const KITS = {
   acoustic: { name: 'Akustisk', sampled: true },
   tr808: { name: '808', sampled: true },
   tr909: { name: '909', sampled: true },
+  // Lages i appen, se eightiesKit(), lofiKit() og chipKit()
+  kit80: { name: '80-talls', sampled: true, from: 'acoustic', make: 'eightiesKit' },
+  kitlofi: { name: 'Lo-fi', sampled: true, from: 'acoustic', make: 'lofiKit' },
+  kit8: { name: '8-bit', group: 'Synth', sampled: true, make: 'chipKit' },
 };
 const DRUM_LEVEL = [1, .75, .65, .35, .35, .75, .5, .45]; // samme rekkefølge som DRUMS
 
@@ -180,13 +184,12 @@ class Engine {
   // Lastes med <script> og ikke fetch, så det virker også når siden åpnes rett fra disk
   load(id) {
     if (!(INSTRUMENTS[id] || KITS[id])?.sampled || this.samples[id]) return Promise.resolve();
-    const { from, make } = INSTRUMENTS[id] || {};
+    const { from, make } = INSTRUMENTS[id] || KITS[id];
     return this.loading[id] ??= (async () => {
       try {
-        if (make) { this.samples[id] = await this[make](); return; }
-        if (from) {
-          await this.load(from);
-          this.samples[id] = this.vintage(this.samples[from]);
+        if (make) {
+          if (from) await this.load(from);
+          this.samples[id] = await this[make](this.samples[from]);
           return;
         }
         await new Promise((resolve, reject) => {
@@ -241,6 +244,79 @@ class Engine {
       set[n] = { buffer, peak, offset: 0, level: 1 / peak, loop: [loopStart / rate, len / rate] };
     }
     return set;
+  }
+
+  // Gjør ferdige trommelyder om til et sett. trim jevner ut styrken mellom settene
+  drumSet(sounds, trim) {
+    return Object.fromEntries(sounds.map((d, n) => {
+      const buffer = this.ctx.createBuffer(1, d.length, this.ctx.sampleRate);
+      buffer.copyToChannel(d, 0);
+      let peak = 0;
+      for (const x of d) peak = Math.max(peak, Math.abs(x));
+      return [n, { buffer, peak, offset: 0, level: trim[n] / peak }];
+    }));
+  }
+  // Stor romklang som kuttes brått, slik skarptrommene låt på 80-tallet. Tammene får en synketone i tillegg
+  async eightiesKit(set) {
+    const rate = this.ctx.sampleRate, room = this.ctx.createBuffer(1, Math.round(.3 * rate), rate), ir = room.getChannelData(0);
+    for (let i = 0; i < ir.length; i++) ir[i] = (Math.random() * 2 - 1) * (1 - .5 * i / ir.length);
+    const wet = [.25, 1.1, 1, .05, .05, .9, .5, .15], gate = [.3, .34, .32, .12, .5, .45, .2, 1.8], speed = [.94, .9, .95, 1.05, 1.05, .85, 1, 1];
+    const sounds = await Promise.all(wet.map(async (amount, n) => {
+      const c = new OfflineAudioContext(1, Math.round((gate[n] + .05) * rate), rate), s = set[n];
+      const src = c.createBufferSource(), dry = c.createGain(), reverb = c.createConvolver(), send = c.createGain(), out = c.createGain();
+      src.buffer = s.buffer; src.playbackRate.value = speed[n]; dry.gain.value = 1 / s.peak; send.gain.value = amount * 7; reverb.buffer = room;
+      src.connect(dry).connect(out); dry.connect(reverb).connect(send).connect(out);
+      out.gain.setValueAtTime(1, gate[n]); out.gain.linearRampToValueAtTime(0, gate[n] + .04);
+      out.connect(c.destination); src.start(0, s.offset);
+      // Basstromma og tammen får en dyp tone under: [fra, til, sveip, styrke]
+      const body = { 0: [140, 48, .08, .9], 5: [230, 75, .32, 1.1] }[n];
+      if (body) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.frequency.setValueAtTime(body[0], 0); o.frequency.exponentialRampToValueAtTime(body[1], body[2]);
+        g.gain.setValueAtTime(body[3], 0); g.gain.exponentialRampToValueAtTime(.05, gate[n]);
+        o.connect(g).connect(out); o.start();
+      }
+      return (await c.startRendering()).getChannelData(0);
+    }));
+    return this.drumSet(sounds, [1, .95, .9, 1.7, 1.7, 1, 1, .9]);
+  }
+  // Som fra en slitt plate: litt langsommere, uten den øverste diskanten, grovkornet og lett presset
+  async lofiKit(set) {
+    const rate = this.ctx.sampleRate, top = [1800, 3200, 3000, 5200, 4800, 1800, 3000, 4500], long = [.5, .5, .45, .2, .7, .8, .3, 1.8], hold = Math.round(rate / 14000);
+    const sounds = await Promise.all(top.map(async (freq, n) => {
+      const c = new OfflineAudioContext(1, Math.round(long[n] * rate), rate), s = set[n], src = c.createBufferSource(), drive = c.createGain(), cut = c.createBiquadFilter(), end = c.createGain();
+      src.buffer = s.buffer; src.playbackRate.value = .9; drive.gain.value = 1 / s.peak;
+      cut.type = 'lowpass'; cut.frequency.value = freq; cut.Q.value = 0;
+      end.gain.setValueAtTime(1, long[n] * .6); end.gain.linearRampToValueAtTime(0, long[n]);
+      src.connect(drive).connect(cut).connect(end).connect(c.destination); src.start(0, s.offset);
+      const d = (await c.startRendering()).getChannelData(0), out = new Float32Array(d.length);
+      let peak = 0;
+      for (const x of d) peak = Math.max(peak, Math.abs(x));
+      for (let i = 0; i < d.length; i++) out[i] = Math.round(Math.tanh(d[i - i % hold] / peak * 2.2) * 60) / 60;
+      return out;
+    }));
+    return this.drumSet(sounds, [.7, .7, .6, .6, .5, .65, .8, .6]);
+  }
+  // Slik spillmaskinene lagde trommer: trappete trekantbølge, firkantbølge og støy, med bare 16 trinn i volumet
+  chipKit() {
+    const rate = this.ctx.sampleRate, step = x => Math.round(x * 15) / 15;
+    const noise = speed => { let reg = 1, next = 0, out = 1; return i => { if (i >= next) { next += rate / speed; const bit = (reg ^ reg >> 1) & 1; reg = reg >> 1 | bit << 14; out = reg & 1 ? 1 : -1; } return out; }; };
+    const wave = (shape, f0, f1, sweep) => { let phase = 0; return i => { phase += f0 * (f1 / f0) ** Math.min(1, i / rate / sweep) / rate; const x = phase % 1; return shape === 'square' ? (x < .5 ? 1 : -1) : step(1 - Math.abs(4 * x - 2) / 2) * 2 - 1; }; };
+    // Hver lyd er lag av [bølge, styrke, hvor fort den dør ut, start]
+    const make = (len, ...layers) => Float32Array.from({ length: Math.round(len * rate) }, (_, i) => layers.reduce((sum, [fn, gain, decay, from = 0]) => {
+      const t = i / rate - from, x = fn(i);
+      return t < 0 ? sum : sum + x * gain * step(Math.max(0, 1 - t / decay) ** 1.6);
+    }, 0));
+    return this.drumSet([
+      make(.22, [wave('triangle', 240, 48, .09), 1, .22], [noise(6000), .3, .015]),
+      make(.18, [noise(11000), .8, .17], [wave('triangle', 260, 150, .05), .7, .07]),
+      make(.2, [noise(7000), .7, .025], [noise(7000), .7, .025, .024], [noise(7000), .7, .15, .048]),
+      make(.05, [noise(30000), 1, .045]),
+      make(.26, [noise(30000), 1, .25]),
+      make(.26, [wave('triangle', 300, 90, .2), 1, .26]),
+      make(.04, [wave('square', 1700, 1500, .03), 1, .035]),
+      make(1, [noise(17000), 1, 1]),
+    ], [1, .6, .35, .8, .5, .9, .7, .5]);
   }
 
   // Som en sampler fra 80-tallet: ett opptak strukket over hele klaviaturet, 8 bit, lav samplingsrate og en sløyfe
