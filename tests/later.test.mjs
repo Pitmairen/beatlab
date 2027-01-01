@@ -28,7 +28,7 @@ test('man kan prøvespille beater uten at panelet lukkes, og angre alt på én g
 
 test('ferdige beater har gyldige mønstre', async t => {
   const page = await open(t);
-  await check(page, () => Object.values(EXAMPLES).every(x => Object.values(x.drums || {}).flat().every(s => /^[xo.]{16}$/.test(s))));
+  await check(page, () => Object.values(EXAMPLES).flatMap(x => x.parts || [x]).every(x => Object.values(x.drums || {}).flat().every(s => /^[xo.]{16}$/.test(s))));
   await check(page, () => { const s = song = exampleSong(EXAMPLES['Hel låt']); return s.tracks.slice(1).every(tr => tr.notes.length && tr.notes.every(n => inScale(n.n) && n.t + n.d <= 64)); });
 });
 

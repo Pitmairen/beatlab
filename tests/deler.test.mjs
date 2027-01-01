@@ -101,3 +101,26 @@ test('lydfilen inneholder hele rekkefølgen én gang', async t => {
   const wav = await readFile(await file.path()), seconds = (wav.length - 44) / wav.readUInt32LE(28);
   assert.ok(Math.abs(seconds - (5 * 16 * 60 / 200 / 4 + 2)) < .05, `${seconds} s`);
 });
+
+test('demolåta spiller alle deler, og låtdeler er av igjen etterpå', async t => {
+  const page = await open(t, MOBIL);
+  await press(page, '#menuBtn'); await press(page, '#openSongs'); await press(page, '[data-example=Dansefot]');
+  await page.waitForFunction(() => playing && playAll && song.parts.length === 6 && !$('partbar').hidden);
+  await press(page, '[data-example=Funk]'); await page.waitForFunction(() => playing && song.bpm === EXAMPLES.Funk.bpm);
+  await check(page, () => !ui.parts && !playAll && $('partbar').hidden && !song.parts);
+  await press(page, '[data-example=Dansefot]'); await page.waitForFunction(() => playAll && playing);
+  await press(page, '#songsDlg .dlgtop button'); await press(page, '#undo');
+  await check(page, () => !ui.parts && !playAll && !song.parts);
+});
+
+test('demolåtene med deler går opp, og melodi, bass og akkorder er hvite tangenter', async t => {
+  const page = await open(t);
+  const bad = await page.evaluate(() => Object.keys(EXAMPLES).filter(n => EXAMPLES[n].parts).flatMap(name => {
+    openSong(exampleSong(EXAMPLES[name]));
+    return song.parts.flatMap((part, p) => song.tracks.flatMap((_, i) => {
+      const notes = partNotes(p, i), ids = notes.map(n => n.t + ':' + n.n);
+      return notes.filter((n, j) => n.t + n.d > partLen(p) || ids.indexOf(ids[j]) !== j || (i && !SCALES.major.pcs.includes(n.n % 12))).map(n => [name, part.name, i, n.t, n.n].join(' '));
+    }));
+  }));
+  assert.deepEqual(bad, []);
+});

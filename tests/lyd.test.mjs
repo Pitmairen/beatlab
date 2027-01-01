@@ -5,13 +5,13 @@ import { check, press, setup } from './felles.mjs';
 const open = setup();
 
 test('ferdige beater klipper ikke og er omtrent like sterke', async t => {
-  const names = await (await open(t)).evaluate(() => Object.keys(EXAMPLES).filter(n => EXAMPLES[n].drums));
+  const names = await (await open(t)).evaluate(() => Object.keys(EXAMPLES).filter(n => n !== 'Tom låt'));
   const levels = {};
   // Tre sider samtidig, ellers tar det for lang tid
   await Promise.all([0, 1, 2].map(async w => {
     const page = await open(t);
     for (const name of names.filter((_, i) => i % 3 === w)) levels[name] = await page.evaluate(async name => {
-      loadSong(exampleSong(EXAMPLES[name]));
+      openSong(exampleSong(EXAMPLES[name]));
       const wav = new DataView(await (await renderWav()).arrayBuffer()), rate = engine.ctx.sampleRate;
       const n = (wav.byteLength - 44) / 4, ctx = new OfflineAudioContext(1, n, rate), buf = ctx.createBuffer(1, n, rate), d = buf.getChannelData(0);
       let peak = 0;

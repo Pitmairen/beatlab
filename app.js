@@ -54,6 +54,84 @@ const newSong = () => ({
     { inst: 'lead', vol: .7, tone: 1, mute: false, notes: [] },
   ],
 });
+// Hjelpere til demolåta. En akkord per takt i en gitt rytme, og toner med start regnet fra hver sin takt
+const chordBars = (chords, hits, v) => chords.flatMap((c, b) => hits.flatMap(([t, d, next]) => (next ? chords[(b + 1) % chords.length] : c).map(n => [b * 16 + t, d, n, v])));
+const inBars = bars => bars.flatMap((notes, b) => notes.map(([t, d, n, v]) => [b * 16 + t, d, n, v]));
+const [F_, G_, Am_, C_] = [[57, 60, 65], [59, 62, 67], [60, 64, 69], [60, 64, 67]];
+// Discobass: grunntonen på slaget, oktaven over mellom slagene
+const discoBass = roots => inBars(roots.map(r => [[0, 2, r], [2, 1, r + 12], [4, 2, r], [6, 1, r + 12], [7, 1, r + 12], [8, 2, r], [10, 1, r + 12], [12, 2, r], [14, 1, r + 12], [15, 1, r + 12]]));
+const PIANO = [[0, 2], [3, 2], [6, 3], [11, 2], [14, 2, true]]; // siste slag tar neste akkord på forskudd
+// Refrenget: samme lille motiv tre ganger, ett trinn høyere hver gang, og så et svar
+const HOOK = [
+  [[0, 2, 72], [3, 2, 72], [6, 2, 69], [8, 2, 72], [10, 2, 74], [12, 3, 72]],
+  [[0, 2, 74], [3, 2, 74], [6, 2, 71], [8, 2, 74], [10, 2, 76], [12, 3, 74]],
+  [[0, 2, 76], [3, 2, 76], [6, 2, 72], [8, 2, 76], [10, 2, 79], [12, 3, 76]],
+];
+const DANSEFOT = [
+  { name: 'Intro', bars: 4,
+    drums: { 0: 'x...x...x...x...', 3: ['................', '................', '..x...x...x...x.', '..x...x...x.x.x.'], 2: ['................', '................', '....x.......x...', '....x.......x..o'], 7: ['x...............', '................', '................', '................'] },
+    notes: { 2: chordBars([F_, G_, Am_, C_], PIANO) } },
+  { name: 'Vers', bars: 4,
+    drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'o.x.o.x.o.x.o.xo', 6: ['...o......o.....', '...o......o..o..'  , '...o......o.....', '...o......o..o.o'] },
+    notes: {
+      1: inBars([33, 29, 36, 31].map(r => [[0, 3, r], [3, 1, r], [6, 2, r + 12], [10, 1, r], [11, 2, r], [14, 2, r + 7]])),
+      2: chordBars([Am_, F_, C_, G_], [[2, 1], [6, 1], [10, 1], [14, 1]], .6),
+      3: inBars([[[2, 1, 69], [3, 2, 72], [6, 2, 69], [8, 3, 67]], [[10, 2, 69], [12, 2, 72], [14, 2, 74]], [[0, 3, 76], [3, 3, 74], [6, 4, 72]], [[8, 2, 74], [10, 2, 71], [12, 3, 67]]]) } },
+  { name: 'Oppbygging', bars: 2,
+    drums: { 0: ['x...x...x...x...', 'x.x.x.x.x.x.....'], 1: ['o...o...o.o.o.o.', 'oooooooxxxxx....'], 5: ['................', '............x.x.'] },
+    notes: {
+      1: inBars([29, 31].map((r, b) => [0, 2, 4, 6, 8, 10, 12, 14].filter(t => !b || t < 12).map(t => [t, 1, r]))),
+      2: inBars([F_, G_].map((c, b) => [0, 2, 4, 6, 8, 10, 12, 14].filter(t => !b || t < 12).flatMap(t => c.map(n => [t, 1, n, .4 + b * .16 + t * .016])))),
+      3: inBars([[[0, 2, 69], [4, 2, 72], [8, 2, 69], [12, 2, 72]], [[0, 1, 71], [2, 1, 74], [4, 1, 71], [6, 1, 74], [8, 1, 76], [9, 1, 77], [10, 1, 79], [11, 1, 83]]]) } }, // så et pust før refrenget
+  { name: 'Refreng', bars: 4,
+    drums: { 0: 'x...x...x...x...', 1: '....o.......o...', 2: '....x.......x...', 3: 'oo.ooo.ooo.ooo.o', 4: '..x...x...x...x.', 5: ['................', '................', '................', '.............o.x'], 7: ['x...............', '................', '................', '................'] },
+    notes: { 1: discoBass([29, 31, 33, 36]), 2: chordBars([F_, G_, Am_, C_], PIANO), 3: inBars([...HOOK, [[0, 3, 79], [3, 3, 76], [6, 2, 74], [8, 4, 72], [14, 2, 71]]]) } },
+  { name: 'Refreng 2', bars: 4,
+    drums: { 0: ['x...x...x...x...', 'x...x...x...x..o', 'x...x...x...x...', 'x...x...x...x.x.'], 1: ['....o.......o...', '....o.......o...', '....o.......o...', '....o.......xoxx'], 2: '....x.......x...', 3: 'oo.ooo.ooo.ooo.o', 4: '..x...x...x...x.', 7: ['x...............', '................', '................', '................'] },
+    notes: { 1: discoBass([29, 31, 33, 36]), 2: chordBars([F_, G_, Am_, C_], PIANO),
+      // tostemt: en ters under på de lange tonene
+      3: inBars([...HOOK.map((bar, b) => [...bar, ...[0, 3, 8, 12].map(t => [t, t === 12 ? 3 : 2, [69, 71, 72][b], .55])]), [[0, 2, 79], [2, 2, 81], [4, 2, 79], [6, 2, 76], [8, 2, 74], [10, 5, 72], [10, 5, 67, .55]]]) } },
+  { name: 'Pause', bars: 4,
+    drums: { 0: ['x...............', '................', '................', 'x...x...x...x...'], 3: ['................', '................', '..o...o...o...o.', '..o...o...o...o.'], 6: ['....o.......o...', '....o.......o...', '....o.......o...', '....o.......o...'], 7: ['x...............', '................', '................', '................'] },
+    notes: { 1: inBars([29, 31, 33, 36].map(r => [[0, 14, r]])), 2: chordBars([F_, G_, Am_, C_], [[0, 15]], .6), 3: inBars([[[0, 8, 72], [8, 7, 69]], [[0, 8, 74], [8, 7, 71]], [[0, 8, 76], [8, 7, 72]], [[0, 12, 79]]]) } },
+];
+// Gamle spillmaskiner hadde for få stemmer til hele akkorder, så tonene ble spilt lynraskt etter hverandre
+const arpeggio = (chords, v = .5) => inBars(chords.map(c => Array.from({ length: 16 }, (_, i) => [i, 1, c[[0, 1, 2, 1][i % 4]], i % 4 ? v * .8 : v])));
+const bounceBass = roots => inBars(roots.map(r => [[0, 2, r], [4, 1, r + 12], [6, 2, r], [8, 2, r + 7], [12, 1, r + 12], [14, 2, r]]));
+const SPILL = [
+  { name: 'Start', bars: 2,
+    drums: { 3: ['................', 'x...x...x.x.xxxx'], 1: ['................', '............o.oo'], 7: ['x...............', '................'] },
+    notes: { 1: inBars([[[0, 4, 36]], [[0, 2, 31], [4, 2, 31], [8, 1, 31], [10, 1, 31], [12, 1, 31], [14, 1, 31]]]), 2: arpeggio([C_, G_]),
+      3: inBars([[[0, 1, 83], [1, 5, 88]], [[8, 1, 72], [9, 1, 74], [10, 1, 76], [11, 1, 77], [12, 1, 79], [13, 1, 81], [14, 2, 83]]]) } },
+  { name: 'Brett 1', bars: 4,
+    drums: { 0: ['x.....x.x.......', 'x.....x.x.....x.'], 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' },
+    notes: { 1: bounceBass([36, 31, 33, 29]), 2: arpeggio([C_, G_, Am_, F_]),
+      3: inBars([
+        [[0, 1, 76], [2, 1, 79], [4, 2, 84], [7, 1, 83], [8, 2, 84], [11, 1, 79], [12, 3, 76]],
+        [[0, 1, 74], [2, 1, 79], [4, 2, 83], [7, 1, 81], [8, 2, 83], [11, 1, 79], [12, 3, 74]],
+        [[0, 1, 72], [2, 1, 76], [4, 2, 81], [7, 1, 79], [8, 2, 81], [11, 1, 84], [12, 2, 83], [14, 2, 81]],
+        [[0, 2, 81], [3, 2, 79], [6, 2, 77], [8, 2, 77], [10, 1, 76], [11, 1, 77], [12, 3, 79]]]) } },
+  { name: 'Brett 2', bars: 4,
+    drums: { 0: ['x.....x.x.......', 'x.....x.x.....x.', 'x...x...x...x...', 'x.x.x.x.x.......'], 1: ['....x.......x...', '....x.......x...', '....x.......x...', '....x...x...x.xx'], 3: 'x.o.x.o.x.o.x.oo', 7: ['x...............', '................', '................', '................'] },
+    notes: { 1: bounceBass([29, 31, 33, 36]), 2: arpeggio([F_, G_, Am_, C_]),
+      3: inBars([
+        [[0, 1, 77], [2, 1, 81], [4, 2, 84], [7, 1, 83], [8, 2, 84], [11, 1, 81], [12, 3, 77]],
+        [[0, 1, 79], [2, 1, 83], [4, 2, 86], [7, 1, 84], [8, 2, 86], [11, 1, 83], [12, 3, 79]],
+        [[0, 1, 88], [1, 1, 86], [2, 2, 84], [4, 1, 86], [5, 1, 84], [6, 2, 83], [8, 1, 84], [9, 1, 83], [10, 2, 81], [12, 1, 83], [13, 1, 81], [14, 2, 79]],
+        [[0, 1, 79], [2, 1, 79], [4, 2, 81], [6, 2, 83], [8, 5, 84]]]) } },
+  { name: 'Boss', bars: 4,
+    drums: { 0: 'x.xx..x.x.xx..x.', 1: ['....x.......x...', '....x.......x...', '....x.......x...', '....x...x.x.xxxx'], 3: 'x.x.x.x.x.x.x.x.', 5: ['..............x.', '..............x.', '..............x.', '................'] },
+    notes: { 1: inBars([33, 33, 29, 31].map(r => Array.from({ length: 8 }, (_, i) => [i * 2, 1, i % 4 === 3 ? r + 12 : r]))), 2: arpeggio([Am_, Am_, F_, G_], .6),
+      3: inBars([
+        [[0, 1, 69], [1, 1, 69], [3, 1, 72], [4, 1, 69], [6, 1, 74], [7, 1, 72], [8, 1, 69], [9, 1, 69], [11, 1, 76], [12, 1, 74], [14, 1, 72]],
+        [[0, 1, 69], [1, 1, 69], [3, 1, 72], [4, 1, 69], [6, 1, 74], [7, 1, 72], [8, 2, 76], [10, 2, 79], [12, 3, 76]],
+        [[0, 1, 65], [1, 1, 65], [3, 1, 69], [4, 1, 65], [6, 1, 72], [7, 1, 69], [8, 1, 65], [9, 1, 65], [11, 1, 74], [12, 1, 72], [14, 1, 69]],
+        [[0, 1, 67], [1, 1, 67], [3, 1, 71], [4, 1, 67], [6, 1, 74], [7, 1, 71], [8, 1, 74], [10, 1, 76], [12, 1, 77], [14, 2, 79]]]) } },
+  { name: 'Seier', bars: 2,
+    drums: { 0: ['x...x...........', 'x...x...x.......'], 1: ['oooox...........', 'o.o.x...x...oooo'], 7: ['....x...........', '........x.......'] },
+    notes: { 1: inBars([[[0, 2, 31], [4, 8, 36]], [[0, 2, 29], [4, 2, 31], [8, 5, 31]]]), 2: arpeggio([C_, G_]),
+      3: inBars([[[0, 1, 79], [1, 1, 79], [2, 1, 79], [4, 7, 84], [12, 2, 79], [14, 2, 84]], [[0, 2, 83], [2, 2, 79], [4, 2, 83], [6, 2, 86], [8, 5, 86]]]) } },
+];
 // Trommer: streng per lyd, x = slag, o = svakt slag. En liste gir ulikt mønster i hver takt
 // vol er målt slik at beatene er omtrent like sterke
 const EXAMPLES = {
@@ -86,6 +164,9 @@ const EXAMPLES = {
       3: [[0, 3, 76], [3, 3, 79], [6, 2, 76], [8, 2, 74], [10, 2, 72], [12, 4, 74], [16, 3, 72], [19, 3, 76], [22, 2, 72], [24, 2, 69], [26, 2, 72], [28, 4, 69], [32, 3, 76], [35, 3, 79], [38, 2, 81], [40, 2, 79], [42, 2, 76], [44, 4, 79], [48, 3, 74], [51, 3, 79], [54, 2, 74], [56, 2, 71], [58, 2, 72], [60, 2, 74], [62, 2, 71]],
     },
   },
+  // Viser låtdeler. Bare hvite tangenter, så det er lett å spille med
+  'Dansefot': { bpm: 122, swing: .1, key: 9, inst: { 0: 'tr909', 1: 'bass', 2: 'grand', 3: 'brass' }, vol: { 0: .65, 1: .8, 2: .6, 3: .95 }, parts: DANSEFOT, order: [0, 1, 1, 2, 3, 4, 5, 2, 3, 4, 0] },
+  '8-bit-eventyr': { bpm: 150, key: 0, scale: 'major', inst: { 1: 'chip', 2: 'chip', 3: 'chip' }, vol: { 0: .6, 1: .9, 2: .7, 3: 1 }, parts: SPILL, order: [0, 1, 2, 1, 2, 3, 3, 4, 1, 2] },
   'Tom låt': {},
 };
 function exampleSong(x) {
@@ -93,9 +174,18 @@ function exampleSong(x) {
   for (const k of ['bpm', 'swing', 'bars', 'scale', 'key']) if (x[k] != null) s[k] = x[k];
   for (const [i, inst] of Object.entries(x.inst || {})) s.tracks[i].inst = inst;
   for (const [i, vol] of Object.entries(x.vol || {})) s.tracks[i].vol = vol;
-  for (const [n, pat] of Object.entries(x.drums || {}))
-    for (let b = 0; b < s.bars; b++) [...(Array.isArray(pat) ? pat[b] : pat)].forEach((ch, i) => ch !== '.' && s.tracks[0].notes.push({ t: b * 16 + i, d: 1, n: +n, v: ch === 'x' ? .85 : .4 }));
-  for (const [i, list] of Object.entries(x.notes || {})) s.tracks[i].notes = list.map(([t, d, n]) => ({ t, d, n, v: .75 }));
+  const partNotes = (p, bars) => {
+    const tracks = [[], [], [], []];
+    for (const [n, pat] of Object.entries(p.drums || {}))
+      for (let b = 0; b < bars; b++) [...(Array.isArray(pat) ? pat[b % pat.length] : pat)].forEach((ch, i) => ch !== '.' && tracks[0].push({ t: b * 16 + i, d: 1, n: +n, v: ch === 'x' ? .85 : .4 }));
+    for (const [i, list] of Object.entries(p.notes || {})) tracks[i] = list.map(([t, d, n, v = .75]) => ({ t, d, n, v }));
+    return tracks;
+  };
+  if (x.parts) {
+    s.bars = x.parts[0].bars; s.part = 0; s.order = [...x.order];
+    s.parts = x.parts.map((p, i) => i ? { name: p.name, bars: p.bars, notes: partNotes(p, p.bars) } : { name: p.name });
+  }
+  partNotes(x.parts ? x.parts[0] : x, s.bars).forEach((notes, i) => { s.tracks[i].notes = notes; });
   return s;
 }
 
@@ -125,7 +215,11 @@ function loadSounds() {
   for (const tr of song.tracks) engine.load(tr.inst).catch(() => { $('status').textContent = 'Fikk ikke lastet lyden. Bruker en synthlyd i stedet.'; });
 }
 function loadSong(s) {
-  song = s; page = 0; loadSounds(); ensureParts();
+  song = s; page = 0; loadSounds();
+  // Ble låtdeler slått på av en låt som hadde flere, slås de av igjen når man går videre til en vanlig loop
+  if (ui.partsAuto && !(s.parts?.length > 1)) { ui.parts = ui.partsAuto = false; store.set('ui', ui); }
+  ensureParts();
+  if (!ui.parts) playAll = false;
   TRACKS.forEach((_, i) => engine.silence(i));
   if (playing) rebase();
   applyBuses(); changed(); renderAll();
@@ -900,9 +994,10 @@ async function chooseExample(name, x) {
   if (example === name && playing) return stop();
   if (playing) stop();
   if (!browsing) { checkpoint(); browsing = true; }
-  example = name; setPlayAll(false);
-  loadSong(exampleSong(x)); centerGrid();
-  if (!x.drums) return $('songsDlg').close();
+  example = name;
+  openSong(exampleSong(x)); centerGrid();
+  if (x.parts) setPlayAll(true);
+  if (!x.drums && !x.parts) return $('songsDlg').close();
   markExample();
   const mine = song;
   await Promise.all(song.tracks.map(t => engine.load(t.inst).catch(() => {})));
@@ -934,7 +1029,7 @@ function setPlayAll(on) {
 // Låter med flere deler slår på låtdeler selv, ellers ville man bare fått høre én av dem
 function openSong(s) {
   setPlayAll(false);
-  if (s.parts?.length > 1 && !ui.parts) { ui.parts = true; store.set('ui', ui); }
+  if (s.parts?.length > 1 && !ui.parts) { ui.parts = ui.partsAuto = true; store.set('ui', ui); }
   loadSong(s);
 }
 function goPart(p) {
@@ -1025,7 +1120,7 @@ $('editParts').onclick = () => { renderPartsDlg(); $('partsDlg').showModal(); };
 $('playAll').onclick = () => setPlayAll(!playAll);
 $('partsOn').onchange = e => {
   setPlayAll(false);
-  ui.parts = e.target.checked; store.set('ui', ui);
+  ui.parts = e.target.checked; ui.partsAuto = false; store.set('ui', ui);
   ensureParts(); changed(); renderAll();
   if (!ui.parts && song.parts.length > 1) toast(`Nå spilles bare «${song.parts[song.part].name}». De andre delene er tatt vare på, og kommer tilbake når du slår på låtdeler igjen.`);
 };
@@ -1223,7 +1318,13 @@ async function renderWav() {
   const off = new Engine(TRACKS.length, ctx);
   off.samples = engine.samples; off.kit = song.tracks[0].inst;
   song.tracks.forEach((t, i) => off.setBus(i, t.vol, t.tone, true));
-  for (let k = 0; k < steps; k++) scheduleStep(off, k, k * sd, place(k, all), true);
+  // Tonene legges inn én takt om gangen mens det rendres. Legges alle inn på forhånd, blir lange låter svært trege
+  const addBar = from => { for (let k = from; k < Math.min(from + 16, steps); k++) scheduleStep(off, k, k * sd, place(k, all), true); };
+  addBar(0);
+  for (let from = 16; from < steps; from += 16) {
+    if (ctx.suspend) ctx.suspend(from * sd - .1).then(() => { addBar(from); ctx.resume(); });
+    else addBar(from); // Firefox
+  }
   return wavBlob(await ctx.startRendering());
 }
 function wavBlob(buffer) {
