@@ -324,6 +324,7 @@ function bindMidi() {
 function renderMidi(error) {
   const inputs = midiInputs();
   $('midiDot').classList.toggle('on', inputs.length > 0);
+  $('menuBtn').classList.toggle('midi', inputs.length > 0);
   $('midiTip').hidden = !midi || inputs.length > 0;
   $('midiConnect').hidden = !!midi || !navigator.requestMIDIAccess;
   $('midiStatus').textContent = error
@@ -464,6 +465,8 @@ function showPlayhead(step) {
 (function frame() {
   if (playing) {
     const pos = (engine.now - engine.latency - origin) / stepDur;
+    const count = pos < 0 && recording ? Math.min(4, Math.ceil(-pos / 4)) : 0;
+    if (count) $('rec').dataset.count = count; else delete $('rec').dataset.count;
     if (pos < 0 && recording) $('status').textContent = 'Gjør deg klar … ' + Math.min(4, Math.ceil(-pos / 4));
     else if (/^Gjør/.test($('status').textContent)) $('status').textContent = 'Spill!';
     showPlayhead(pos < 0 ? -1 : Math.floor(mod(pos, loopLen())));
@@ -482,7 +485,7 @@ function renderKeys() {
   $('chordWrap').hidden = sel !== 2 || view === 'laer';
   box.replaceChildren();
   if (sel === 0) {
-    DRUMS.forEach((name, i) => {
+    (narrow.matches ? DRUMS_SHORT : DRUMS).forEach((name, i) => {
       const p = el('div', 'pad', name); p.dataset.n = i; p.style.setProperty('--hit', BEAT[i % 4]);
       keyEls.set(i, p); box.append(p);
     });
@@ -635,6 +638,7 @@ function renderTransport() {
   $('play').classList.toggle('playing', playing);
   $('play').setAttribute('aria-label', playing ? 'Stopp' : 'Spill av');
   $('rec').setAttribute('aria-pressed', recording);
+  if (!recording) delete $('rec').dataset.count;
   if (!recording && /^(Gjør|Spill!)/.test($('status').textContent)) $('status').textContent = '';
 }
 $('play').onclick = () => playing ? stop() : start();
@@ -742,9 +746,21 @@ $('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui
 $('inst').onclick = openInstruments;
 $('instDlg').onclick = e => { if (e.target === $('instDlg')) $('instDlg').close(); }; // klikk utenfor lukker
 $('noteLen').onchange = e => { noteLen = +e.target.value; };
-$('clear').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
+$('clear').onclick = $('clearMenu').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
 
-$('openSetup').onclick = () => { const o = $('setup').classList.toggle('open'); $('openSetup').setAttribute('aria-expanded', o); renderKeys(); };
+function toggleSetup(on) { $('setup').classList.toggle('open', on); $('openSetup').setAttribute('aria-expanded', on); renderKeys(); }
+$('openSetup').onclick = () => toggleSetup(!$('setup').classList.contains('open'));
+$('closeSetup').onclick = () => toggleSetup(false);
+// Smale skjermer: menyknapp, og meny og oppsett lukkes ved trykk utenfor
+function toggleMenu(on) { $('menus').classList.toggle('open', on); $('menuBtn').setAttribute('aria-expanded', on); }
+$('menuBtn').onclick = () => toggleMenu(!$('menus').classList.contains('open'));
+$('menus').addEventListener('click', e => { if (e.target.closest('button')) toggleMenu(false); });
+addEventListener('pointerdown', e => {
+  if (!narrow.matches) return;
+  if (!e.target.closest('#menus, #menuBtn')) toggleMenu(false);
+  if ($('setup').classList.contains('open') && !e.target.closest('#setup, .top')) toggleSetup(false);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); if (narrow.matches) toggleSetup(false); } });
 if (innerWidth >= 1000 && innerHeight >= 700) { $('setup').classList.add('open'); $('openSetup').setAttribute('aria-expanded', true); }
 $('openMidi').onclick = () => { renderMidi(); $('midiDlg').showModal(); };
 $('openSongs').onclick = () => { renderSongs(); $('songsDlg').showModal(); };
@@ -780,6 +796,7 @@ function renderFull() {
   const on = !!document.fullscreenElement;
   root.classList.toggle('isfull', on);
   $('full').setAttribute('aria-label', on ? 'Avslutt fullskjerm' : 'Fullskjerm');
+  $('fullText').textContent = on ? 'Avslutt fullskjerm' : 'Fullskjerm';
   $('full').title = on ? 'Avslutt fullskjerm' : 'Fullskjerm';
 }
 $('full').hidden = !document.fullscreenEnabled;

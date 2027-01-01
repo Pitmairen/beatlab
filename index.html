@@ -17,18 +17,20 @@
   <div class="transport">
     <button id="play" class="big" aria-label="Spill av"><span class="ico-play"></span></button>
     <button id="rec" class="big" aria-label="Ta opp" aria-pressed="false"><span class="ico-rec"></span></button>
-    <button id="undo">Angre</button>
+    <button id="undo" aria-label="Angre"><svg class="slim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg><span class="wide">Angre</span></button>
   </div>
   <div class="bpm" role="group" aria-label="Tempo">
     <button id="bpmDown" aria-label="Saktere">−</button>
     <output id="bpm">88</output>
     <button id="bpmUp" aria-label="Raskere">+</button>
   </div>
-  <div class="menus">
+  <button id="menuBtn" class="slim" aria-label="Meny" aria-expanded="false" aria-controls="menus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div id="menus" class="menus">
     <button id="openSetup" aria-expanded="false" aria-controls="setup">Oppsett</button>
     <button id="openSongs">Låter</button>
     <button id="openMidi"><span id="midiDot" class="dot"></span>Keyboard</button>
-    <button id="full" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="exit" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+    <button id="full" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="exit" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span class="slim" id="fullText">Fullskjerm</span></button>
+    <button id="clearMenu" class="slim">Tøm sporet</button>
   </div>
 </header>
 
@@ -44,6 +46,7 @@
   <label class="check"><input id="quant" type="checkbox"> Rett opp timing</label>
   <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
   <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
+  <button id="closeSetup" class="slim">Ferdig</button>
 </section>
 
 <nav id="tracks" class="tracks" aria-label="Spor"></nav>
@@ -52,11 +55,11 @@
   <section id="editor" class="editor" aria-label="Rutenett">
     <div class="trackbar">
       <button id="inst" aria-haspopup="dialog"></button>
-      <label id="lenWrap">Lengde
-        <select id="noteLen"><option value="1">1/16</option><option value="2">1/8</option><option value="4">1/4</option><option value="8">1/2</option><option value="16">Hel</option></select>
+      <label id="lenWrap"><span class="wide">Lengde</span>
+        <select id="noteLen" aria-label="Lengde på toner"><option value="1">1/16</option><option value="2">1/8</option><option value="4">1/4</option><option value="8">1/2</option><option value="16">Hel</option></select>
       </label>
       <div id="pages" class="pages" role="group" aria-label="Del av loopen"></div>
-      <button id="clear" aria-label="Tøm spor">Tøm<span class="wide"> spor</span></button>
+      <button id="clear" class="wide">Tøm spor</button>
     </div>
     <div id="grid" class="grid"></div>
   </section>
