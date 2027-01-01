@@ -121,6 +121,8 @@ function start(countIn) {
   unlock();
   stepDur = 60 / song.bpm / 4;
   nextStep = countIn ? -16 : 0;
+  // _skip gjelder bare avspillingen tonen ble tatt opp i; nå telles stegene fra null igjen
+  for (const tr of song.tracks) for (const n of tr.notes) delete n._skip;
   origin = engine.now + .1 - nextStep * stepDur;
   playing = true;
   tick(); renderTransport();
