@@ -85,9 +85,9 @@
     <div class="surfacebar">
       <span id="status" class="status" aria-live="off"></span>
       <label id="chordWrap" class="check"><input id="chordMode" type="checkbox"> Én tangent = akkord</label>
-      <div id="octaves">
+      <div id="octaves" role="group" aria-label="Oktav">
         <button id="octDown" aria-label="En oktav ned">−</button>
-        <span class="octText">Oktav</span>
+        <output id="octRange" class="octText" aria-live="polite"></output>
         <button id="octUp" aria-label="En oktav opp">+</button>
       </div>
       <button id="keysToggle" class="slim" aria-controls="keys"><svg class="ic" aria-hidden="true"><use href="#i-keys"/></svg><span></span></button>

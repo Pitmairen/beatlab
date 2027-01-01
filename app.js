@@ -524,9 +524,11 @@ function renderKeys() {
   const isWhite = n => !NOTE[mod(n, 12)].includes('#');
   const isMain = n => onlyScale ? inScale(n) : isWhite(n);
   const count = Math.max(8, Math.min(29, Math.floor(box.clientWidth / 42)));
-  kbLow = Math.max(24, Math.min(96, kbLow));
   // Høy, smal skjerm: to rader med en oktav mellom i stedet for lange, strakte tangenter. Lyseste rad øverst
   const rows = view === 'spill' && narrow.matches && box.clientHeight >= 300 ? 2 : 1;
+  const span = count / (onlyScale ? SCALES[song.scale].pcs.length : 7) * 12 + (rows - 1) * 12;
+  const highest = Math.max(60, Math.floor((127 - span) / 12) * 12); // ikke forbi den øverste MIDI-tonen
+  kbLow = Math.max(24, Math.min(highest, kbLow));
   for (let r = rows - 1; r >= 0; r--) {
     const row = el('div', 'kbrow'), main = [];
     for (let n = kbLow + r * 12; main.length < count && n < 128; n++) if (isMain(n)) main.push(n);
@@ -537,13 +539,17 @@ function renderKeys() {
       keyEls.set(n, k); keyList.push([n, k]); row.append(k);
     };
     main.forEach((m, i) => {
-      add(m, 'w', NOTE[m % 12] + (rows > 1 && m % 12 === 0 ? m / 12 - 1 : ''), i * w, w);
+      add(m, 'w', NOTE[m % 12] + (m % 12 === 0 ? m / 12 - 1 : ''), i * w, w);
       const next = m + 1;
       if (!onlyScale && !isWhite(next) && i < main.length - 1)
         add(next, 'b', w * box.clientWidth / 100 > 44 ? NOTE[next % 12] : '', (i + 1) * w - w * .31, w * .62);
     });
     box.append(row);
   }
+  const pitch = n => NOTE[n % 12] + (Math.floor(n / 12) - 1);
+  $('octRange').textContent = pitch(Math.min(...keyEls.keys())) + '–' + pitch(Math.max(...keyEls.keys()));
+  $('octDown').disabled = kbLow <= 24;
+  $('octUp').disabled = kbLow >= highest;
   showHeld(); showTarget();
 }
 function flash(n) {
@@ -582,8 +588,15 @@ addEventListener('pointermove', e => {
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (pointers.delete(e.pointerId)) noteOff('p' + e.pointerId, e.timeStamp); });
 $('keys').addEventListener('contextmenu', e => e.preventDefault());
 $('keysToggle').onclick = () => { releaseAll(); ui.keys = !ui.keys; store.set('ui', ui); renderKeys(); };
-$('octDown').onclick = () => { kbLow -= 12; renderKeys(); };
-$('octUp').onclick = () => { kbLow += 12; renderKeys(); };
+function shiftOctave(dir) {
+  kbLow += dir * 12;
+  renderKeys();
+  // Tangentene ser like ut i alle oktaver, så bevegelsen viser at noe skjedde
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const row of $('keys').children) row.animate([{ transform: `translateX(${dir * 60}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+}
+$('octDown').onclick = () => shiftOctave(-1);
+$('octUp').onclick = () => shiftOctave(1);
 
 const PC_KEYS = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12 };
 addEventListener('keydown', e => {
