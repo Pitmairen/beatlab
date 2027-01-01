@@ -275,10 +275,14 @@ function movePart(s, p) {
   const from = s.parts[s.part], to = s.parts[p];
   if (from === to) return;
   from.bars = s.bars; from.notes = s.tracks.map(tr => tr.notes.map(({ t, d, n, v }) => ({ t, d, n, v })));
-  s.bars = to.bars; s.tracks.forEach((tr, i) => { tr.notes = to.notes[i]; });
-  delete to.bars; delete to.notes;
+  if (s.tracks.some(tr => tr.sweep)) from.sweeps = s.tracks.map(tr => tr.sweep || '');
+  s.bars = to.bars; s.tracks.forEach((tr, i) => { tr.notes = to.notes[i]; setSweep(tr, to.sweeps?.[i]); });
+  delete to.bars; delete to.notes; delete to.sweeps;
   s.part = p;
 }
+// Filtersveip gjelder sporet i den delen man er i: 'open', 'close' eller ingenting
+function setSweep(tr, kind) { if (kind === 'open' || kind === 'close') tr.sweep = kind; else delete tr.sweep; }
+const partSweep = (p, i) => !song.parts || p === song.part ? song.tracks[i].sweep : song.parts[p].sweeps?.[i];
 const partLen = p => (p === song.part ? song.bars : song.parts[p].bars) * 16;
 const partNotes = (p, i) => !song.parts || p === song.part ? song.tracks[i].notes : song.parts[p].notes[i];
 // Hvilken del steg k hører til, og hvor i delen det er
@@ -309,7 +313,7 @@ function start(countIn) {
 function stop() {
   stopRecording();
   playing = false;
-  TRACKS.forEach((_, i) => engine.silence(i));
+  song.tracks.forEach((tr, i) => { engine.silence(i); engine.endSweep(i, tr.tone); });
   renderTransport(); showPlayhead(-1); showPart(-1);
   delete $('mark').dataset.beat;
   offerUpdate();
@@ -345,6 +349,8 @@ function playStep(k) {
 }
 function scheduleStep(engine, k, t, { part, s, len }, exporting) {
   song.tracks.forEach((tr, i) => {
+    const sweep = partSweep(part, i);
+    if (sweep) engine.sweep(i, sweep, tr.tone, s / len, (s + 1) / len, t, stepDur); else engine.endSweep(i, tr.tone, t);
     if (tr.mute) return;
     for (const n of partNotes(part, i)) {
       if (startStep(n, len) !== s || n._open || (k <= n._skip && !exporting)) continue;
@@ -969,6 +975,7 @@ function syncSetup() {
   $('bars').value = song.bars; $('key').value = song.key; $('scale').value = song.scale;
   $('swing').value = song.swing; $('pump').value = song.pump || 0; $('quant').checked = song.quant;
   for (const p of FADERS) $(p).value = tr[p];
+  $('sweep').value = tr.sweep || '';
   $('setupTrack').textContent = TRACKS[sel].name;
   $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord; $('partsOn').checked = ui.parts;
   $('lenWrap').hidden = sel === 0;
@@ -989,6 +996,7 @@ $('key').onchange = e => { checkpoint(); song.key = +e.target.value; changed(); 
 $('scale').onchange = e => { checkpoint(); song.scale = e.target.value; changed(); renderAll(); };
 for (const p of ['swing', 'pump']) $(p).oninput = e => { song[p] = +e.target.value; changed(); };
 $('quant').onchange = e => { song.quant = e.target.checked; changed(); paint(); };
+$('sweep').onchange = e => { setSweep(song.tracks[sel], e.target.value); changed(); };
 for (const p of FADERS) $(p).oninput = e => { song.tracks[sel][p] = +e.target.value; applyBuses(); changed(); };
 $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); renderKeys(); };
 $('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
@@ -1149,6 +1157,7 @@ function addPart(copy) {
   editParts(() => {
     const name = PART_NAMES.find(n => !song.parts.some(x => x.name === n)) || 'Del ' + (song.parts.length + 1);
     song.parts.push({ name, bars: song.bars, notes: song.tracks.map(tr => copy ? tr.notes.map(({ t, d, n, v }) => ({ t, d, n, v })) : []) });
+    if (copy && song.tracks.some(tr => tr.sweep)) song.parts.at(-1).sweeps = song.tracks.map(tr => tr.sweep || '');
     if (song.order.length < MAX_ORDER) song.order.push(song.parts.length - 1);
     goPart(song.parts.length - 1);
   });
@@ -1427,7 +1436,7 @@ function sanitizeSong(x) {
     const from = x.tracks[i] || {};
     if (typeof from.inst === 'string' && Object.hasOwn(i ? INSTRUMENTS : KITS, from.inst)) tr.inst = from.inst;
     tr.vol = num(from.vol, 0, 1, tr.vol); tr.tone = num(from.tone, 0, 1, 1); tr.reverb = num(from.reverb, 0, 1, tr.reverb); tr.echo = num(from.echo, 0, 1, 0); tr.mute = from.mute === true;
-    tr.notes = notes(from.notes, i, s.bars * 16);
+    tr.notes = notes(from.notes, i, s.bars * 16); setSweep(tr, from.sweep);
   });
   if (Array.isArray(x.parts) && x.parts.length > 1) {
     const list = x.parts.slice(0, MAX_PARTS), valid = p => Number.isInteger(p) && p >= 0 && p < list.length;
@@ -1437,6 +1446,8 @@ function sanitizeSong(x) {
       if (p === s.part) return part;
       part.bars = [1, 2, 4].includes(from?.bars) ? from.bars : 2;
       part.notes = s.tracks.map((_, i) => notes(from?.notes?.[i], i, part.bars * 16));
+      const sweeps = s.tracks.map((_, i) => ['open', 'close'].includes(from?.sweeps?.[i]) ? from.sweeps[i] : '');
+      if (sweeps.some(Boolean)) part.sweeps = sweeps;
       return part;
     });
     s.order = (Array.isArray(x.order) ? x.order : []).filter(valid).slice(0, MAX_ORDER);

@@ -129,7 +129,7 @@ test('logoen viser slagene i takten mens musikken går', async t => {
 test('alt i Oppsett får plass i sitt eget felt på alle bredder', async t => {
   const page = await open(t, [2533, 1100]);
   await page.evaluate(() => { $('checkUpdate').hidden = false; toggleSetup(true); });
-  for (const width of [700, 740, 1000, 1039, 1040, 1099, 1289, 1440, 1699, 1700, 1920, 2533]) {
+  for (const width of [700, 740, 1000, 1040, 1099, 1100, 1289, 1440, 1700, 1799, 1800, 1920, 2533]) {
     await page.setViewportSize({ width, height: 800 });
     const bad = await page.evaluate(() => [...document.querySelectorAll('.setgroup')].flatMap(g => {
       const box = g.getBoundingClientRect(), items = [...g.querySelectorAll('strong, select, input, button')];

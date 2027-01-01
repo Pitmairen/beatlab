@@ -107,3 +107,43 @@ test('Ekkorom bruker effektene, og de blir ikke med over i neste låt', async t 
   await page.evaluate(() => openSong(exampleSong(EXAMPLES.House)));
   await check(page, () => !song.pump && song.tracks.every((tr, i) => tr.echo === 0 && tr.reverb === FX[i].reverb));
 });
+
+test('filtersveip åpner og lukker lyden gjennom loopen, og bare i den delen det er valgt', async t => {
+  const page = await open(t);
+  const r = await page.evaluate(async () => {
+    // Andel lyse toner i hver takt av en lang, lys akkord
+    const play = async (sweep, parts) => {
+      const s = newSong(); s.bpm = 120; s.bars = 2; s.tracks[2].inst = 'chip'; s.tracks[2].reverb = 0;
+      const notes = Array.from({ length: 8 }, (_, i) => ({ t: i * 4, d: 4, n: 72, v: .8 }));
+      s.tracks[2].notes = notes; setSweep(s.tracks[2], sweep);
+      if (parts) { s.parts = [{ name: 'A' }, { name: 'B', bars: 2, notes: [[], [], notes, []] }]; s.part = 0; s.order = [0, 1]; ui.parts = true; }
+      loadSong(s);
+      const v = new DataView(await (await renderWav()).arrayBuffer()), rate = engine.ctx.sampleRate;
+      const at = (sec, f) => { const w = 2 * Math.PI * f / rate, N = rate * .2 | 0; let re = 0, im = 0; for (let i = 0; i < N; i++) { const x = v.getInt16(44 + 4 * ((sec * rate | 0) + i), true) * (.5 - .5 * Math.cos(2 * Math.PI * i / N)); re += x * Math.cos(w * i); im += x * Math.sin(w * i); } return 20 * Math.log10(Math.hypot(re, im) + 1e-6); };
+      return (parts ? [.1, 3.7, 4.1, 7.7] : [.1, 1.6, 3.7, 4.1]).map(x => Math.round(at(x, 523.25 * 9) - at(x, 523.25)));
+    };
+    const out = { off: await play(''), open: await play('open'), close: await play('close'), parts: await play('open', true) };
+    ui.parts = false; return out;
+  });
+  t.diagnostic(JSON.stringify(r));
+  assert.ok(r.open[0] < r.open[1] - 5 && r.open[1] < r.open[2] - 1 && Math.abs(r.open[2] - r.off[2]) < 3, 'åpner seg til vanlig lyd');
+  assert.ok(Math.abs(r.open[3] - r.open[0]) < 3, 'starter mørkt igjen når loopen går rundt');
+  assert.ok(r.close[0] > r.close[2] + 10, 'lukker seg');
+  assert.ok(r.parts[0] < r.parts[1] - 10 && Math.abs(r.parts[2] - r.off[0]) < 3 && Math.abs(r.parts[3] - r.off[0]) < 3, 'neste del er uten sveip');
+});
+
+test('sveip følger delen, lagres, og slipper filteret når musikken stopper', async t => {
+  const page = await open(t);
+  await page.evaluate(() => { openSong(exampleSong(EXAMPLES.Ekkorom)); goPart(2); selectTrack(2); toggleSetup(true); });
+  await page.selectOption('#sweep', 'open');
+  await check(page, () => song.tracks[2].sweep === 'open');
+  await page.evaluate(() => goPart(3)); await check(page, () => $('sweep').value === '' && !song.tracks[2].sweep && song.parts[2].sweeps[2] === 'open');
+  const ok = () => page.evaluate(async () => { const { song: s } = await decodeSong(await encodeSong('x')); return (s.part === 2 ? s.tracks[2].sweep : s.parts[2].sweeps[2]) === 'open' && sameSong(s, song); });
+  assert.ok(await ok());
+  await page.evaluate(() => goPart(2)); await check(page, () => $('sweep').value === 'open'); assert.ok(await ok());
+  await page.evaluate(() => { setPlayAll(false); start(); });
+  await page.waitForFunction(() => playing && engine.buses[2].filter.frequency.value < 1500);
+  await page.evaluate(() => stop()); await page.waitForTimeout(250);
+  await check(page, () => engine.buses[2].filter.frequency.value > 16000);
+  await check(page, () => { const s = sanitizeSong({ ...JSON.parse(JSON.stringify(song)), tracks: [{ sweep: 'x' }, { sweep: 5 }, {}, {}] }).song; return s.tracks.every(tr => !('sweep' in tr)); });
+});

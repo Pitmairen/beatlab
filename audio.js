@@ -138,7 +138,22 @@ class Engine {
     const b = this.buses[i];
     if (instant) { b.vol.gain.value = volume * volume * 1.5; b.filter.frequency.value = 150 * Math.pow(120, tone); return; }
     b.vol.gain.setTargetAtTime(volume * volume * 1.5, this.now, .015);
-    b.filter.frequency.setTargetAtTime(150 * Math.pow(120, tone), this.now, .015);
+    if (!b.swept) b.filter.frequency.setTargetAtTime(150 * Math.pow(120, tone), this.now, .015); // sveipet styrer filteret selv
+  }
+  // Filteret åpner eller lukker seg gjennom loopen. Kalles for hvert steg, med hvor langt man er kommet (0 til 1) nå og ved neste steg
+  sweep(i, kind, tone, from, to, t, step) {
+    const b = this.buses[i], p = b.filter.frequency, dark = Math.min(tone, .18);
+    const freq = x => 150 * Math.pow(120, dark + (tone - dark) * (kind === 'open' ? x : 1 - x));
+    t = Math.max(t, this.now);
+    b.swept = true;
+    p.setTargetAtTime(freq(from), t, .004);
+    p.setTargetAtTime(freq(to), t + .02, step / 2);
+  }
+  endSweep(i, tone, t = this.now) {
+    const b = this.buses[i], p = b.filter.frequency;
+    if (!b.swept) return;
+    b.swept = false;
+    p.cancelScheduledValues(t); p.setTargetAtTime(150 * Math.pow(120, tone), t, .015);
   }
 
   // Mengden av hver effekt, 0 til 1
