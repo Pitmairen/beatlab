@@ -447,12 +447,19 @@ function centerGrid() {
 function renderPages() {
   const count = loopLen() / pageSize();
   page = Math.min(page, count - 1);
-  $('pages').replaceChildren(...(count < 2 ? [] : Array.from({ length: count }, (_, i) => {
-    const b = el('button', i === page ? 'sel' : '', i + 1);
-    b.setAttribute('aria-label', 'Del ' + (i + 1)); b.setAttribute('aria-pressed', i === page);
+  // På mobil er en side en halv takt: 1a og 1b er første og andre halvdel av takt 1
+  const half = pageSize() === 8, pairs = [];
+  for (let i = 0; i < count && count > 1; i++) {
+    const bar = half ? Math.floor(i / 2) + 1 : i + 1;
+    const b = el('button', i === page ? 'sel' : '', half ? bar + 'ab'[i % 2] : bar);
+    b.setAttribute('aria-label', `Takt ${bar}` + (half ? (i % 2 ? ', andre halvdel' : ', første halvdel') : ''));
+    b.setAttribute('aria-pressed', i === page);
     b.onclick = () => { page = i; renderPages(); paint(); };
-    return b;
-  })));
+    if (!half || i % 2 === 0) pairs.push(el('div', 'pair'));
+    pairs.at(-1).append(b);
+  }
+  $('pages').replaceChildren(...pairs);
+  $('pages').classList.toggle('many', half && count > 4);
 }
 let lastHead = -1;
 function showPlayhead(step) {
@@ -460,7 +467,7 @@ function showPlayhead(step) {
   lastHead = step;
   const size = pageSize(), c = step - page * size;
   for (const row of cells) row.forEach((b, i) => b.classList.toggle('now', step >= 0 && i === c));
-  [...$('pages').children].forEach((b, i) => b.classList.toggle('now', step >= 0 && i === Math.floor(step / size)));
+  $('pages').querySelectorAll('button').forEach((b, i) => b.classList.toggle('now', step >= 0 && i === Math.floor(step / size)));
 }
 (function frame() {
   if (playing) {
