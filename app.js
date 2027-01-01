@@ -496,7 +496,8 @@ let keyEls = new Map(), pcOctave = 60;
 function renderKeys() {
   const box = $('keys');
   document.body.classList.toggle('showkeys', ui.keys);
-  $('keysToggle').textContent = ui.keys ? 'Skjul' : sel ? 'Vis tangenter' : 'Vis trommepads';
+  $('keysToggle').querySelector('use').setAttribute('href', sel ? '#i-keys' : '#i-grid');
+  $('keysToggle').lastElementChild.textContent = ui.keys ? 'Skjul' : sel ? 'Vis tangenter' : 'Vis trommepads';
   $('keysToggle').setAttribute('aria-expanded', ui.keys);
   keyEls = new Map();
   box.style.setProperty('--accent', TRACKS[sel].color);

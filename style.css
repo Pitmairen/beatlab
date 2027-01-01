@@ -34,6 +34,7 @@ input[type=range] { accent-color: var(--accent); width: 110px; }
 input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; }
 .check { display: flex; align-items: center; gap: 7px; }
 [hidden] { display: none !important; }
+.ic { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .slim { display: none; } /* vises bare på smale skjermer */
 
 /* Topp */
@@ -49,7 +50,7 @@ h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
 #rec[aria-pressed=true] .ico-rec { background: #fff; }
 .bpm output { min-width: 38px; text-align: center; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .bpm button { width: 38px; padding: 0; font-size: 20px; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-right: 7px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-left: 8px; }
 .dot.on { background: #7ed06f; }
 
 #full { flex: 0 0 auto; width: 42px; padding: 0; }
@@ -172,7 +173,7 @@ dialog p.msg { color: var(--b3); }
   .slim { display: initial; }
   .top { position: relative; gap: 8px; padding: 8px; }
   .big, #undo, #menuBtn { width: 46px; height: 44px; padding: 0; }
-  #undo svg, #menuBtn svg { width: 22px; height: 22px; vertical-align: middle; }
+  #undo svg, #menuBtn svg { width: 22px; height: 22px; margin: 0; vertical-align: middle; }
   .bpm { margin-left: auto; gap: 2px; }
   #menuBtn.midi { box-shadow: inset 0 -3px #7ed06f; }
 
@@ -182,7 +183,7 @@ dialog p.msg { color: var(--b3); }
     display: grid; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px #000b;
   }
   .menus button, #full { width: 100%; min-height: 46px; padding: 0 14px; text-align: left; }
-  #full svg { margin-right: 8px; }
+  #full svg { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; }
 
   .setup { position: fixed; z-index: 5; top: 60px; left: 8px; right: 8px; max-height: calc(100dvh - 76px); overflow-y: auto; padding: 14px; gap: 14px; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px #000b; }
   .setup.open { display: grid; }
@@ -199,7 +200,7 @@ dialog p.msg { color: var(--b3); }
 
   main { padding: 0 8px 8px; }
   .views { padding: 0 8px 8px; }
-  .views button { min-height: 44px; }
+  .views button { min-height: 44px; padding: 0 4px; white-space: nowrap; }
   .trackbar { gap: 6px; }
   .trackbar select, #inst { padding: 0 7px; }
   .trackbar #inst { flex: 1 1 0; min-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
@@ -216,7 +217,7 @@ dialog p.msg { color: var(--b3); }
   .keys { height: 150px; }
   /* I «Lag beat» er tangentene skjult til man ber om dem, så rutenettet får plassen */
   body:not([data-view=lag]) #keysToggle { display: none; }
-  body[data-view=lag] .octText { display: none; }
+  body[data-view=lag] .octText, .showkeys #keysToggle .ic { display: none; }
   body[data-view=lag] .keys { height: 130px; }
   body[data-view=lag]:not(.showkeys) .surface :is(.keys, .status, #octaves, #chordWrap) { display: none; }
   body[data-view=lag]:not(.showkeys) #keysToggle { flex: 1; color: var(--dim); }
@@ -240,6 +241,9 @@ dialog p.msg { color: var(--b3); }
   .views { padding: 0 8px 4px; }
   button, select { min-height: 34px; }
   .big { height: 36px; }
+  .top .ic { display: none; } /* ikke plass i bredden */
+  #undo .ic { display: inline; }
+  #undo .wide { display: none; }
   body[data-view=lag] .surface { display: none; }
   .grow, .grow.mel { flex: 0 0 26px; }
   .keys { height: 120px; }
