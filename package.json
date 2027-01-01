@@ -1,0 +1,7 @@
+{
+  "name": "beatlab-tester",
+  "private": true,
+  "description": "Brukes bare til testene. Selve appen har ingen avhengigheter og ikke noe byggesteg.",
+  "scripts": { "test": "node --test \"tests/*.test.mjs\"" },
+  "devDependencies": { "playwright-core": "1.66.1" }
+}
