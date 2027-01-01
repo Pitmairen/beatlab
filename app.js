@@ -527,7 +527,8 @@ $('octUp').onclick = () => { kbLow += 12; renderKeys(); };
 const PC_KEYS = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12 };
 addEventListener('keydown', e => {
   if (e.repeat && (e.code === 'Space' || e.code in PC_KEYS) && !e.target.closest('input, select, dialog')) return e.preventDefault();
-  if (e.repeat || e.altKey || e.target.closest('dialog, select, input:not([type=checkbox]):not([type=range])')) return;
+  const picking = $('instDlg').open && e.code in PC_KEYS; // man kan spille mens man velger lyd
+  if (e.repeat || e.altKey || !picking && e.target.closest('dialog, select, input:not([type=checkbox]):not([type=range])')) return;
   if ((e.ctrlKey || e.metaKey)) { if (e.code === 'KeyZ') { e.preventDefault(); undo(); } return; }
   if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
   else if (e.code === 'KeyR') $('rec').click();
@@ -638,20 +639,50 @@ for (const [id, d] of [['bpmDown', -1], ['bpmUp', 1]]) {
 
 NOTE.forEach((n, i) => $('key').append(new Option(n, i)));
 Object.entries(SCALES).forEach(([id, s]) => $('scale').append(new Option(s.name, id)));
-let instFor = null;
+const instList = () => sel ? INSTRUMENTS : KITS;
 function renderInstruments() {
-  const list = sel ? INSTRUMENTS : KITS;
-  if (instFor !== list) {
-    instFor = list;
-    const groups = new Map([['Innspilt', null]]); // innspilte lyder først
-    for (const [id, p] of Object.entries(list)) {
-      const label = p.sampled ? 'Innspilt' : p.group || 'Synth';
-      if (!groups.get(label)) { const g = el('optgroup'); g.label = label; groups.set(label, g); }
-      groups.get(label).append(new Option(p.name, id));
+  const name = instList()[song.tracks[sel].inst].name;
+  $('inst').textContent = name;
+  $('inst').setAttribute('aria-label', 'Velg lyd. Nå: ' + name);
+}
+function openInstruments() {
+  const groups = new Map([['Innspilt', null]]); // innspilte lyder først
+  for (const [id, p] of Object.entries(instList())) {
+    const label = p.sampled ? 'Innspilt' : p.group || 'Synth';
+    if (!groups.get(label)) {
+      const box = el('div', 'sounds');
+      box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      groups.set(label, box);
     }
-    $('inst').replaceChildren(...groups.values());
+    const b = el('button', '', p.name);
+    b.dataset.inst = id;
+    b.onclick = () => chooseInstrument(id);
+    groups.get(label).append(b);
   }
-  $('inst').value = song.tracks[sel].inst;
+  $('instH').textContent = 'Lyd: ' + TRACKS[sel].name;
+  $('instGroups').style.setProperty('--accent', TRACKS[sel].color);
+  $('instGroups').replaceChildren(...[...groups].flatMap(([label, box]) => [el('h3', '', label), box]));
+  markInstrument();
+  $('instDlg').showModal();
+  const current = $('instGroups').querySelector('[aria-pressed=true]');
+  current.focus({ preventScroll: true }); current.scrollIntoView({ block: 'center' });
+}
+function markInstrument() {
+  for (const b of $('instGroups').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.inst === song.tracks[sel].inst);
+}
+async function chooseInstrument(id) {
+  const track = sel;
+  releaseAll();
+  song.tracks[track].inst = id;
+  loadSounds(); changed(); renderInstruments(); markInstrument();
+  await engine.load(id).catch(() => {});
+  // Smakebit, men ikke oppå en låt som spiller, og ikke hvis man har valgt noe annet imens
+  if (playing || sel !== track || song.tracks[track].inst !== id) return;
+  engine.silence(track);
+  const t = engine.now + .02;
+  if (track === 0) [0, 3, 1, 3].forEach((n, i) => engine.drum(n, .8, t + i * .17));
+  else if (track === 2) chordFrom(60).forEach(n => engine.note(track, id, n, .75, t, .7, false));
+  else chordFrom(track === 1 ? 36 : 60).forEach((n, i) => engine.note(track, id, n, .8, t + i * .2, .2, false));
 }
 $('noteLen').value = noteLen;
 
@@ -684,7 +715,8 @@ for (const p of ['vol', 'tone']) $(p).oninput = e => { song.tracks[sel][p] = +e.
 $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); renderKeys(); };
 $('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
 $('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui); };
-$('inst').onchange = e => { releaseAll(); song.tracks[sel].inst = e.target.value; loadSounds(); changed(); };
+$('inst').onclick = openInstruments;
+$('instDlg').onclick = e => { if (e.target === $('instDlg')) $('instDlg').close(); }; // klikk utenfor lukker
 $('noteLen').onchange = e => { noteLen = +e.target.value; };
 $('clear').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
 

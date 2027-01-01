@@ -49,7 +49,7 @@
 <main>
   <section id="editor" class="editor" aria-label="Rutenett">
     <div class="trackbar">
-      <select id="inst" aria-label="Instrument"></select>
+      <button id="inst" aria-haspopup="dialog"></button>
       <label id="lenWrap">Lengde
         <select id="noteLen"><option value="1">1/16</option><option value="2">1/8</option><option value="4">1/4</option><option value="8">1/2</option><option value="16">Hel</option></select>
       </label>
@@ -86,6 +86,11 @@
   <button data-go="spill">Spill</button>
   <button data-go="laer">Lær</button>
 </nav>
+
+<dialog id="instDlg" aria-labelledby="instH">
+  <form method="dialog" class="dlgtop"><h2 id="instH">Lyd</h2><button>Ferdig</button></form>
+  <div id="instGroups"></div>
+</dialog>
 
 <dialog id="songsDlg" aria-labelledby="songsH">
   <h2 id="songsH">Låter</h2>

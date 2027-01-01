@@ -130,6 +130,16 @@ body[data-view=spill] .surface { flex: 1; min-height: 0; }
 body[data-view=spill] .keys { flex: 1; height: auto; min-height: 0; max-height: 440px; }
 
 dialog { width: min(480px, calc(100vw - 24px)); max-height: 88dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 18px; }
+#inst { flex: 0 0 auto; }
+#inst::after { content: ""; display: inline-block; margin-left: 8px; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: 2px; }
+#instDlg { width: min(560px, calc(100vw - 24px)); padding-top: 0; }
+.dlgtop { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 14px 0 8px; background: var(--panel); }
+.dlgtop h2 { margin: 0; }
+#instGroups h3 { margin: 12px 0 6px; font-size: 14px; color: var(--dim); }
+.sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.sounds button { min-height: 42px; padding: 0 8px; }
+.sounds button:hover { border-color: var(--text); }
+.sounds [aria-pressed=true] { background: var(--accent); color: #1d1a18; font-weight: 700; }
 dialog::backdrop { background: #000a; }
 h2 { margin: 0 0 8px; font-size: 20px; }
 h3 { margin: 20px 0 6px; font-size: 16px; }
@@ -158,12 +168,11 @@ dialog p.msg { color: var(--b3); }
   main { padding: 0 8px 6px; }
   .views { padding: 0 8px 6px; }
   .grow { grid-template-columns: 54px repeat(var(--cols), 1fr); }
-  .trackbar select { padding: 0 4px; }
+  .trackbar select, #inst { padding: 0 7px; }
   .trackbar { gap: 6px; }
   .pages button { min-width: 34px; }
   .wide { display: none; }
   .surfacebar { gap: 8px; flex-wrap: wrap; }
-  .surfacebar select { padding: 0 4px; }
   .keys { height: 150px; }
   .keys.pads { height: 122px; }
   .grow { flex-basis: 25px; }
