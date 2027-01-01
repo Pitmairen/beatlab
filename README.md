@@ -10,7 +10,7 @@ Lag enkle beats og lær å spille, rett i nettleseren. Laget for nybegynnere, me
 
 - **Lage beats:** fire spor (trommer, bass, akkorder og melodi) i et rutenett, eller spilt inn mens loopen går
 - **Spille:** på skjermen, med PC-tastaturet eller med et MIDI-keyboard
-- **Hjelpe til:** retter opp timing, gir hele akkorder fra én tangent og foreslår akkordrekker som passer sammen
+- **Hjelpe til:** retter opp timing, gir hele akkorder fra én tangent og foreslår akkordrekker som passer sammen, og har en arpeggiator som spiller akkorden tone for tone
 - **Lære bort:** korte øvelser, fra fem fingre til de første akkordene
 - **Bygge hele låter:** vers, refreng og andre deler kan slås på i Oppsett
 - **Dele:** en låt kan sendes som lenke eller lagres som lydfil

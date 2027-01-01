@@ -17,6 +17,7 @@ Sett `VIS=1` for å se nettleseren mens testene går.
 | `opptak` | Opptak, angre, MIDI, pads, knotter, pedal, øvelser |
 | `later` | Lagring, ferdige beater, delte lenker, backup |
 | `skjerm` | At alt får plass, meny, faner og runde hjørner |
+| `arpeggio` | Mønstre, takt, opptak, pedal og korte trykk |
 | `akkorder` | Akkordrekker i alle tonearter |
 | `bass` | Basslinjer, og at akkordene blir lest riktig |
 | `effekter` | Romklang, ekko, pumping og filtersveip |

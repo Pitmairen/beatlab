@@ -30,6 +30,8 @@ for (const size of [MOBIL, PC]) test(`velge akkordrekke på ${size.join('x')}`, 
   await press(page, '#progs button:nth-child(1)');
   await check(page, drums => playing && song.bars === 4 && !song.tracks[2].mute && song.tracks[2].notes.length === 12 && song.tracks[0].notes.length === drums * 2, drums);
   await press(page, '#rhythms button:nth-child(3)'); await check(page, () => playing && song.tracks[2].notes.length === 48);
+  await press(page, '#rhythms button:nth-child(4)');
+  await check(page, () => { const n = song.tracks[2].notes; return playing && n.length === 32 && new Set(n.map(x => x.t)).size === 32 && n[0].n < n[1].n && n[1].n < n[2].n && n[3].n === n[1].n; });
   await press(page, '#progs button:nth-child(2)'); await press(page, '#progs button:nth-child(2)'); await check(page, () => !playing);
   await press(page, '#progDlg .dlgtop button'); await press(page, '#undo');
   assert.equal(await songJson(page), before);

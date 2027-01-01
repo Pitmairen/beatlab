@@ -158,6 +158,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; 
 /* Spilleflate */
 .surface { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; }
 .surfacebar { display: flex; align-items: center; gap: 14px; min-height: 38px; font-size: 14px; }
+.surfacebar > button, .surfacebar > label { white-space: nowrap; }
+@media (max-width: 800px) { .surfacebar { gap: 8px; } :is(#openProgs, #openBass, #openArp) .ic { display: none; } }
 .status { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #octaves { display: flex; align-items: center; gap: 7px; }
 .octText { min-width: 62px; text-align: center; font-weight: 700; white-space: nowrap; }
@@ -279,11 +281,12 @@ dialog p.msg { color: var(--b3); }
   .keys { height: 150px; }
   /* I «Lag beat» er tangentene skjult til man ber om dem, så rutenettet får plassen */
   body:not([data-view=lag]) #keysToggle { display: none; }
-  body[data-view=lag] .octText, .showkeys #keysToggle .ic, .showkeys[data-view=lag] :is(#openProgs, #openBass) { display: none; }
+  body[data-view=lag] .octText, .showkeys #keysToggle .ic, #openProgs:not([hidden]) ~ #keysToggle .ic, .showkeys[data-view=lag] :is(#openProgs, #openBass, #openArp) { display: none; }
   body[data-view=spill] #octaves { margin-left: auto; }
+  #chordWrap:not([hidden]) ~ #octaves .octText { display: none; } /* ellers blir det tre rader */
   body[data-view=lag] .keys { height: 130px; }
   body[data-view=lag]:not(.showkeys) .surface :is(.keys, .status, #octaves, #chordWrap) { display: none; }
-  body[data-view=lag]:not(.showkeys) #keysToggle { flex: 1; color: var(--dim); }
+  body[data-view=lag]:not(.showkeys) #keysToggle { flex: 1; padding: 0 8px; white-space: nowrap; color: var(--dim); }
 }
 /* Mobil, begge veier: alt som ikke brukes hele tiden ligger i menyen, også valg av visning */
 @media (max-width: 699px), (max-height: 500px) {
@@ -302,7 +305,10 @@ dialog p.msg { color: var(--b3); }
   .menus .views { grid-template-columns: 1fr; padding: 0 0 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
 }
 .progs { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-#rhythms { grid-template-columns: repeat(3, 1fr); }
+#rhythms { grid-template-columns: repeat(4, 1fr); }
+.arps { grid-template-columns: 1fr 1fr; }
+#openArp[aria-pressed=true] { background: var(--b3); border-color: var(--b3); color: #1d1a18; }
+@media (max-width: 699px) { #rhythms { grid-template-columns: 1fr 1fr; } }
 #rhythms button { padding: 0 2px; }
 .progs button { min-height: 56px; font-weight: 700; }
 .progs small { display: block; font-weight: 400; opacity: .8; }

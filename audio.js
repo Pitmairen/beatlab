@@ -344,7 +344,7 @@ class Engine {
     return { [root]: { buffer: out, peak: 1, offset: 0, level: 1, loop: [loopStart / rate, len / rate] } };
   }
 
-  // dur = null betyr at tonen holdes til off() kalles
+  // dur = null betyr at tonen holdes til off() kalles. live er sann for det man spiller selv, og 'arp' fra arpeggiatoren
   note(bus, instId, midi, vel, t, dur, live) {
     const c = this.ctx, b = this.buses[bus];
     let p = INSTRUMENTS[instId];
@@ -358,6 +358,7 @@ class Engine {
       if (v.midi !== midi) continue;
       if (v.fade && v.released) v.fade(t); // bare en hale igjen, så den nye tonen får overta mykt
       else if (v.fade === null) continue; // er alt på vei ut
+      else if (live === 'arp') { if (v.live !== 'arp') v.kill(t); } // tonene er planlagt litt fram i tid
       else if (live) v.kill();
       else if (v.live && !v.released) return null;
     }
@@ -429,7 +430,7 @@ class Engine {
         stopAll(at + Math.max(p.r, pad ? pad.a + pad.r : 0) * 2.5);
       },
       fade: (pad || p.restrike) && (at => { voice.fade = null; (pad ? padAmp : out).gain.setTargetAtTime(0, at, .06); stopAll(at + .3); }), // bare én gang, ellers lever den for lenge
-      kill: () => { out.gain.setTargetAtTime(0, this.now, .008); stopAll(this.now + .06); },
+      kill: (at = this.now) => { out.gain.setTargetAtTime(0, at, .008); stopAll(at + .06); },
     };
     b.voices.add(voice);
     oscs[0].onended = () => {

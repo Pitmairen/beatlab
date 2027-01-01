@@ -12,7 +12,7 @@ test('basslinjene finner grunntonen i alle akkordrekker, tonearter og rytmer', a
     for (const scale in SCALES) for (let key = 0; key < 12; key++) {
       song.scale = scale; song.key = key;
       for (const [degrees] of PROGRESSIONS[chordMode()]) for (const r in RHYTHMS) {
-        song.tracks[2].notes = voiceChords(degrees).flatMap((chord, bar) => RHYTHMS[r][1].flatMap(([t, d]) => chord.map(n => ({ t: bar * 16 + t, d, n, v: .75 }))));
+        song.tracks[2].notes = playChords(degrees, r);
         const { halves } = readChords(), want = degrees.flatMap(d => [triad(d)[0], triad(d)[0]]);
         if (halves.some((c, h) => c.root !== want[h])) out.push(['grunntone', scale, key, degrees, r].join(' '));
         for (const id in BASSLINES) {

@@ -258,7 +258,7 @@ function exampleSong(x) {
 
 let song = withFx(store.get('song', null) || exampleSong(EXAMPLES['Hip-hop']));
 let sel = 0, page = 0, view = 'lag', kbLow = 60, noteLen = 2;
-let ui = { keys: false, lock: false, chord: true, click: true, parts: false, ...store.get('ui', {}) };
+let ui = { keys: false, lock: false, chord: true, click: true, parts: false, arp: '', arpRate: 2, ...store.get('ui', {}) };
 const loopLen = () => song.bars * 16;
 const startStep = (n, len = loopLen()) => mod(song.quant ? Math.round(n.t) : Math.floor(n.t), len);
 
@@ -438,6 +438,11 @@ function noteOn(id, raw, v, ts) {
   const learning = view === 'laer', tr = song.tracks[sel];
   const n = ui.lock && !learning ? snap(raw) : raw;
   const notes = sel === 2 && ui.chord && !learning ? chordFrom(n) : [n];
+  if (ui.arp && !learning) {
+    held.set(id, { bus: sel, raw, notes, voices: [], recs: [] });
+    arpPress(id, notes, v); showHeld(n);
+    return;
+  }
   const pos = positionNow(ts);
   held.set(id, {
     bus: sel, raw, notes,
@@ -451,13 +456,73 @@ function noteOff(id, ts) {
   const h = held.get(id);
   if (!h) return;
   held.delete(id);
-  closeRec(h, ts);
+  closeRec(h, ts); arpRelease(id);
   if (sustain) h.voices.forEach(x => sustained.add(x)); else h.voices.forEach(x => x.off(engine.now));
   showHeld();
 }
 function setSustain(on) {
   sustain = on;
-  if (!on) { sustained.forEach(v => v.off(engine.now)); sustained.clear(); }
+  if (!on) { sustained.forEach(v => v.off(engine.now)); sustained.clear(); arpDrop([...arp.keys].filter(([, k]) => k.up).map(([id]) => id)); }
+}
+
+/* ---------- Arpeggiator ---------- */
+// Spiller tonene man holder inne, én og én. Går loopen, følger den takten der. Ellers starter den når man trykker
+const ARP = { up: s => s, down: s => [...s].reverse(), updown: s => [...s, ...s.slice(1, -1).reverse()] };
+// keys: id -> { notes, v, up }. up er sluppet, men holdt av pedalen. next er neste steg, og at er tiden for det når loopen står
+const arp = { keys: new Map(), next: 0, at: 0, i: 0, first: true, ready: 0, free: true, pending: [] };
+const arpDur = () => playing ? stepDur : 60 / song.bpm / 4;
+const arpTime = () => (playing ? timeOf(arp.next) : arp.at) + (song.quant && arp.next % 2 ? song.swing * arpDur() : 0);
+function arpAnchor() {
+  const rate = ui.arpRate, now = engine.now;
+  arp.free = !playing; arp.next = 0; arp.at = now;
+  // Trykker man litt etter slaget, mente man det slaget
+  if (playing) arp.next = Math.ceil((now - origin) / stepDur / rate - Math.min(.5, .35 + engine.latency / stepDur / rate)) * rate;
+}
+function arpAdvance() { arp.i++; arp.next += ui.arpRate; arp.at += ui.arpRate * arpDur(); }
+function arpPlay() {
+  const strength = new Map();
+  for (const k of arp.keys.values()) for (const n of k.notes) strength.set(n, Math.max(k.v, strength.get(n) || 0));
+  const seq = ARP[ui.arp]([...strength.keys()].sort((a, b) => a - b)), n = seq[arp.i % seq.length], v = strength.get(n);
+  const t = Math.max(arpTime(), engine.now), now = engine.now;
+  const voice = engine.note(sel, song.tracks[sel].inst, n, v, t, ui.arpRate * arpDur() * .96, 'arp');
+  const rec = playing && arp.next >= 0 ? record(sel, n, v, arp.next) : null;
+  if (rec) { rec.d = ui.arpRate; rec._open = false; changed(); paint(); }
+  arp.pending = arp.pending.filter(p => p.t > now);
+  if (!arp.first) arp.pending.push({ t, voice, rec });
+  arp.first = false;
+  arpAdvance();
+}
+function arpTick() {
+  const now = engine.now;
+  if (!arp.keys.size || now < arp.ready) return;
+  if (arp.free === playing || (playing && Math.abs(arp.next - (now - origin) / stepDur) > 8)) arpAnchor();
+  while (arpTime() < now + .1) if (arp.first || arpTime() > now - .06) arpPlay(); else arpAdvance();
+}
+setInterval(arpTick, 25);
+function arpPress(id, notes, v) {
+  const fresh = !arp.keys.size;
+  arp.keys.set(id, { notes, v });
+  if (fresh) {
+    arp.i = 0; arp.first = true;
+    arp.ready = engine.now + (notes.length > 1 ? 0 : .02); // fingrene treffer aldri helt samtidig
+    arpAnchor();
+  }
+  arpTick();
+}
+function arpRelease(id) {
+  const k = arp.keys.get(id);
+  if (k && sustain) k.up = true; else if (k) arpDrop([id]);
+}
+function arpDrop(ids) {
+  if (!ids.length) return;
+  if (ids.length === arp.keys.size && arp.first) arpPlay(); // et kort trykk skal også høres
+  for (const id of ids) arp.keys.delete(id);
+  if (arp.keys.size) return;
+  // Det som er planlagt, men ikke har begynt, skal verken høres eller bli med i opptaket
+  const late = arp.pending.filter(p => p.t > engine.now + .005), gone = new Set(late.map(p => p.rec));
+  for (const p of late) p.voice.kill();
+  arp.pending = [];
+  if (late.some(p => p.rec)) { song.tracks[sel].notes = song.tracks[sel].notes.filter(n => !gone.has(n)); changed(); paint(); }
 }
 function releaseAll() { for (const id of [...held.keys()]) noteOff(id); setSustain(false); }
 
@@ -741,6 +806,7 @@ function renderKeys() {
   $('octaves').hidden = sel === 0;
   $('chordWrap').hidden = $('openProgs').hidden = sel !== 2 || view === 'laer';
   $('openBass').hidden = sel !== 1 || view === 'laer';
+  $('openArp').hidden = sel === 0 || view === 'laer';
   box.replaceChildren();
   if (sel === 0) {
     (narrow.matches ? DRUMS_SHORT : DRUMS).forEach((name, i) => {
@@ -832,7 +898,7 @@ $('octUp').onclick = () => shiftOctave(1);
 const PC_KEYS = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12 };
 addEventListener('keydown', e => {
   if (e.repeat && (e.code === 'Space' || e.code in PC_KEYS) && !e.target.closest('input, select, dialog')) return e.preventDefault();
-  const picking = $('instDlg').open && e.code in PC_KEYS; // man kan spille mens man velger lyd
+  const picking = ($('instDlg').open || $('arpDlg').open) && e.code in PC_KEYS; // man kan spille mens man velger lyd
   if (e.repeat || e.altKey || !picking && e.target.closest('dialog, select, input:not([type=checkbox]):not([type=range])')) return;
   if ((e.ctrlKey || e.metaKey)) { if (e.code === 'KeyZ') { e.preventDefault(); undo(); } return; }
   if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
@@ -1035,6 +1101,18 @@ $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); ren
 $('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
 $('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui); };
 $('inst').onclick = openInstruments;
+function syncArp() {
+  $('openArp').setAttribute('aria-pressed', !!ui.arp);
+  for (const b of $('arpDlg').querySelectorAll('[data-arp]')) b.setAttribute('aria-pressed', b.dataset.arp === ui.arp);
+  for (const b of $('arpDlg').querySelectorAll('[data-rate]')) b.setAttribute('aria-pressed', +b.dataset.rate === ui.arpRate);
+}
+function setArp(change) { releaseAll(); Object.assign(ui, change); store.set('ui', ui); syncArp(); }
+document.querySelectorAll('[data-arp]').forEach(b => { b.onclick = () => setArp({ arp: b.dataset.arp }); });
+document.querySelectorAll('[data-rate]').forEach(b => { b.onclick = () => setArp({ arpRate: +b.dataset.rate }); });
+$('openArp').onclick = () => $('arpDlg').showModal();
+if (ui.arp && !Object.hasOwn(ARP, ui.arp)) ui.arp = '';
+if (ui.arpRate !== 1) ui.arpRate = 2;
+syncArp();
 document.querySelectorAll('dialog').forEach(d => { d.onclick = e => { if (e.target === d) d.close(); }; }); // klikk utenfor lukker
 $('noteLen').onchange = e => { noteLen = +e.target.value; };
 $('clear').onclick = $('clearMenu').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
@@ -1219,8 +1297,8 @@ const PROGRESSIONS = {
   minor: [[[0, 5, 2, 6], 'Pop, litt trist'], [[0, 6, 5, 6], 'Driv og rock'], [[5, 6, 0, 0], 'Spenning som løser seg'], [[0, 3, 5, 4], 'Mørk og filmaktig']],
   major: [[[0, 4, 5, 3], 'Glad pop'], [[0, 5, 3, 4], 'Gammeldags og varm'], [[5, 3, 0, 4], 'Lengselsfull'], [[0, 3, 4, 3], 'Enkel rock']],
 };
-// Start og lengde i 16-deler innenfor hver takt
-const RHYTHMS = { lang: ['Lange', [[0, 16]]], slag: ['Fire slag', [[0, 3], [4, 3], [8, 3], [12, 3]]], synk: ['Synkoper', [[0, 3], [3, 3], [6, 6], [14, 2]]] };
+// Start og lengde i 16-deler innenfor hver takt. Et tredje tall er hvilken av de tre tonene som spilles, ellers alle
+const RHYTHMS = { lang: ['Lange', [[0, 16]]], slag: ['Fire slag', [[0, 3], [4, 3], [8, 3], [12, 3]]], synk: ['Synkoper', [[0, 3], [3, 3], [6, 6], [14, 2]]], brutt: ['Brutt', [0, 1, 2, 1, 0, 1, 2, 1].map((i, k) => [k * 2, 2, i])] };
 let progression = -1, rhythm = 'lang', progBrowsing = false;
 const chordMode = () => SCALES[song.scale].parent || song.scale;
 const triad = deg => [0, 2, 4].map(k => mod(song.key + SCALES[chordMode()].pcs[(deg + k) % 7], 12));
@@ -1239,6 +1317,8 @@ function voiceChords(degrees) {
     return prev = prev ? options.reduce((a, o) => move(o) < move(a) ? o : a) : options[0];
   });
 }
+const playChords = (degrees, rhythm) => voiceChords(degrees).flatMap((chord, bar) =>
+  RHYTHMS[rhythm][1].flatMap(([t, d, i]) => (i == null ? chord : [chord[i]]).map(n => ({ t: bar * 16 + t, d, n, v: .75 }))));
 function applyProgression(i) {
   stopRecording(); setPlayAll(false);
   if (!progBrowsing) { checkpoint(); progBrowsing = true; } // angre går tilbake til før man begynte å prøve
@@ -1246,8 +1326,7 @@ function applyProgression(i) {
   setBars(4);
   const tr = song.tracks[2];
   tr.mute = false;
-  tr.notes = voiceChords(PROGRESSIONS[chordMode()][i][0]).flatMap((chord, bar) =>
-    RHYTHMS[rhythm][1].flatMap(([t, d]) => chord.map(n => ({ t: bar * 16 + t, d, n, v: .75 }))));
+  tr.notes = playChords(PROGRESSIONS[chordMode()][i][0], rhythm);
   engine.silence(2);
   applyBuses(); changed(); renderAll(); centerGrid();
 }
