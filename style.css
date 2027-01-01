@@ -162,7 +162,8 @@ dialog p.msg { color: var(--b3); }
   .trackbar { gap: 6px; }
   .pages button { min-width: 34px; }
   .wide { display: none; }
-  .surfacebar { gap: 8px; }
+  .surfacebar { gap: 8px; flex-wrap: wrap; }
+  .surfacebar select { padding: 0 4px; }
   .keys { height: 150px; }
   .keys.pads { height: 122px; }
   .grow { flex-basis: 25px; }

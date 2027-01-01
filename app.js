@@ -721,6 +721,9 @@ function renderAll() {
   document.documentElement.style.setProperty('--accent', TRACKS[sel].color);
   $('status').textContent = '';
   document.querySelectorAll('[data-go]').forEach(b => { b.classList.toggle('sel', b.dataset.go === view); b.setAttribute('aria-pressed', b.dataset.go === view); });
+  // Samme instrumentvelger brukes i alle visninger
+  const bar = document.querySelector(view === 'lag' ? '.trackbar' : '.surfacebar');
+  if ($('inst').parentNode !== bar) bar.prepend($('inst'));
   renderTracks(); syncSetup(); renderPages(); paint(); renderKeys();
   lastHead = -1;
 }
