@@ -239,9 +239,32 @@ function setSustain(on) {
 }
 function releaseAll() { for (const id of [...held.keys()]) noteOff(id); setSustain(false); }
 
+// Kalles ved all aktivitet: trykk, taster og toner fra MIDI-keyboard
 function unlock() {
   if (engine.ctx.state !== 'running') engine.ctx.resume();
+  keepAwake();
 }
+
+// Hold skjermen på mens loopen går, og i fem minutter etter siste aktivitet
+let wakeLock = null, wakePending = false, wakeTimer = null;
+async function keepAwake() {
+  clearTimeout(wakeTimer);
+  wakeTimer = setTimeout(allowSleep, 5 * 60 * 1000);
+  if (wakeLock || wakePending || !navigator.wakeLock || document.hidden) return;
+  wakePending = true;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch { /* f.eks. strømsparing: skjermen oppfører seg som vanlig */ }
+  wakePending = false;
+}
+function allowSleep() {
+  if (playing) return keepAwake();
+  wakeTimer = null;
+  wakeLock?.release();
+}
+// Låsen slippes av nettleseren når man bytter app, så den må tas på nytt
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (playing || wakeTimer)) keepAwake(); });
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* bare iOS */ }
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, unlock, true);
 
