@@ -274,6 +274,7 @@ function stop() {
   playing = false;
   TRACKS.forEach((_, i) => engine.silence(i));
   renderTransport(); showPlayhead(-1); showPart(-1);
+  delete $('mark').dataset.beat;
 }
 function startRecording() {
   setPlayAll(false); // opptak går alltid på den delen man ser
@@ -639,6 +640,8 @@ function showPlayhead(step) {
     const at = place(Math.floor(pos));
     showPlayhead(pos < 0 || at.part !== (song.part ?? 0) ? -1 : at.s);
     showPart(pos < 0 ? -1 : at.part);
+    const beat = String(mod(Math.floor(pos / 4), 4));
+    if ($('mark').dataset.beat !== beat) $('mark').dataset.beat = beat;
   }
   requestAnimationFrame(frame);
 })();

@@ -106,3 +106,12 @@ test('oktavknappene viser hvor man er, og stopper i endene', async t => {
   for (let i = 0; i < 9 && !await page.isDisabled('#octUp'); i++) await press(page, '#octUp');
   assert.ok(await page.isDisabled('#octUp')); await check(page, () => Math.max(...keyEls.keys()) <= 127);
 });
+
+test('logoen viser slagene i takten mens musikken går', async t => {
+  const page = await open(t);
+  await check(page, () => !$('mark').dataset.beat);
+  await press(page, '#play');
+  for (const beat of ['0', '1', '2', '3', '0']) await page.waitForFunction(b => $('mark').dataset.beat === b, beat);
+  await press(page, '#play'); await page.waitForTimeout(60);
+  await check(page, () => !$('mark').dataset.beat);
+});

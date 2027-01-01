@@ -39,7 +39,15 @@ input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; m
 
 /* Topp */
 .top { display: flex; align-items: center; gap: 8px 16px; padding: 8px 12px; flex-wrap: wrap; }
-h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+h1 { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
+/* Samme fire striper som ikonet. Mens musikken går, lyser én for hvert slag i takten */
+.mark { display: flex; width: 28px; height: 28px; }
+.mark i { flex: 1; background: var(--b1); transition: opacity .12s; }
+.mark i:nth-child(2) { background: var(--b2); }
+.mark i:nth-child(3) { background: var(--b3); }
+.mark i:nth-child(4) { background: var(--b4); }
+.mark[data-beat] i { opacity: .28; }
+.mark[data-beat="0"] i:nth-child(1), .mark[data-beat="1"] i:nth-child(2), .mark[data-beat="2"] i:nth-child(3), .mark[data-beat="3"] i:nth-child(4) { opacity: 1; transition: none; }
 .transport, .bpm, .menus { display: flex; align-items: center; gap: 6px; }
 .menus { margin-left: auto; }
 .big { width: 52px; height: 44px; padding: 0; display: grid; place-items: center; }
