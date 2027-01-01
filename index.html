@@ -98,7 +98,7 @@
 </dialog>
 
 <dialog id="songsDlg" aria-labelledby="songsH">
-  <h2 id="songsH">Låter</h2>
+  <form method="dialog" class="dlgtop"><h2 id="songsH">Låter</h2><button>Lukk</button></form>
   <p>Det du lager, blir husket på denne enheten. Lagre med navn for å ha flere låter.</p>
   <form id="saveForm" class="row">
     <input id="songName" placeholder="Navn på låta" aria-label="Navn på låta" maxlength="40" required>
@@ -108,11 +108,10 @@
   <h3>Start med en ferdig beat</h3>
   <div id="examples" class="row wrap"></div>
   <p class="credit">Innspilte instrumenter: FluidR3 GM av Frank Wen (<a href="https://creativecommons.org/licenses/by/3.0/us/">CC BY 3.0</a>), tilpasset. Trommer: Virtuosity Drums, VCSL og MckSamplePacks (CC0).</p>
-  <form method="dialog"><button class="close">Lukk</button></form>
 </dialog>
 
 <dialog id="midiDlg" aria-labelledby="midiH">
-  <h2 id="midiH">Keyboard</h2>
+  <form method="dialog" class="dlgtop"><h2 id="midiH">Keyboard</h2><button>Lukk</button></form>
   <p id="midiStatus"></p>
   <div id="midiTip" class="tip" hidden>
     <strong>Lyser keyboardet, men dukker ikke opp?</strong>
@@ -129,7 +128,6 @@
   <p id="learnMsg" class="msg" aria-live="polite"></p>
   <h3>Uten MIDI-keyboard</h3>
   <p>På PC kan du spille med bokstavene A–K (svarte tangenter: W E T Y U) og tallene 1–8 for trommer. Mellomrom starter og stopper, R tar opp.</p>
-  <form method="dialog"><button class="close">Lukk</button></form>
 </dialog>
 
 <script src="audio.js"></script>

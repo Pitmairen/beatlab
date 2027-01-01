@@ -139,10 +139,10 @@ body[data-view=laer] .key.in::before { display: none; }
 body[data-view=spill] .surface { flex: 1; min-height: 0; }
 body[data-view=spill] .keys { flex: 1; height: auto; min-height: 0; max-height: 440px; }
 
-dialog { width: min(480px, calc(100vw - 24px)); max-height: 88dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 18px; }
+dialog { width: min(480px, calc(100vw - 24px)); max-height: 88dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 0 18px 18px; }
 #inst { flex: 0 0 auto; }
 #inst::after { content: ""; display: inline-block; margin-left: 8px; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: 2px; }
-#instDlg { width: min(560px, calc(100vw - 24px)); padding-top: 0; }
+#instDlg { width: min(560px, calc(100vw - 24px)); }
 .dlgtop { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 14px 0 8px; background: var(--panel); }
 .dlgtop h2 { margin: 0; }
 #instGroups h3 { margin: 12px 0 6px; font-size: 14px; color: var(--dim); }
@@ -165,7 +165,6 @@ dialog p.msg { color: var(--b3); }
 .list li button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .credit { margin-top: 20px; font-size: 13px; }
 .credit a { color: inherit; }
-.close { margin-top: 18px; width: 100%; }
 
 @media (max-width: 699px) {
   .wide, h1 { display: none; }

@@ -744,7 +744,7 @@ $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); ren
 $('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
 $('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui); };
 $('inst').onclick = openInstruments;
-$('instDlg').onclick = e => { if (e.target === $('instDlg')) $('instDlg').close(); }; // klikk utenfor lukker
+document.querySelectorAll('dialog').forEach(d => { d.onclick = e => { if (e.target === d) d.close(); }; }); // klikk utenfor lukker
 $('noteLen').onchange = e => { noteLen = +e.target.value; };
 $('clear').onclick = $('clearMenu').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
 
