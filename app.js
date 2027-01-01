@@ -83,7 +83,7 @@ function exampleSong(x) {
 
 let song = store.get('song', null) || exampleSong(EXAMPLES['Hip-hop']);
 let sel = 0, page = 0, view = 'lag', kbLow = 60, noteLen = 2;
-let ui = { lock: false, chord: true, click: true, ...store.get('ui', {}) };
+let ui = { keys: false, lock: false, chord: true, click: true, ...store.get('ui', {}) };
 const loopLen = () => song.bars * 16;
 const startStep = n => mod(song.quant ? Math.round(n.t) : Math.floor(n.t), loopLen());
 
@@ -485,6 +485,9 @@ function showPlayhead(step) {
 let keyEls = new Map(), pcOctave = 60;
 function renderKeys() {
   const box = $('keys');
+  document.body.classList.toggle('showkeys', ui.keys);
+  $('keysToggle').textContent = ui.keys ? 'Skjul' : sel ? 'Vis tangenter' : 'Vis trommepads';
+  $('keysToggle').setAttribute('aria-expanded', ui.keys);
   keyEls = new Map();
   box.style.setProperty('--accent', TRACKS[sel].color);
   box.classList.toggle('pads', sel === 0);
@@ -555,6 +558,7 @@ addEventListener('pointermove', e => {
 });
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (pointers.delete(e.pointerId)) noteOff('p' + e.pointerId, e.timeStamp); });
 $('keys').addEventListener('contextmenu', e => e.preventDefault());
+$('keysToggle').onclick = () => { releaseAll(); ui.keys = !ui.keys; store.set('ui', ui); renderKeys(); };
 $('octDown').onclick = () => { kbLow -= 12; renderKeys(); };
 $('octUp').onclick = () => { kbLow += 12; renderKeys(); };
 

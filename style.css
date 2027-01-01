@@ -213,8 +213,12 @@ dialog p.msg { color: var(--b3); }
   .grow.mel { flex-basis: 32px; }
   .surfacebar { gap: 8px; flex-wrap: wrap; }
   .keys { height: 150px; }
-  /* Liten skjerm: rutenettet og tangentene har hver sin fane */
-  body[data-view=lag] .surface { display: none; }
+  /* I «Lag beat» er tangentene skjult til man ber om dem, så rutenettet får plassen */
+  body:not([data-view=lag]) #keysToggle { display: none; }
+  body[data-view=lag] .octText { display: none; }
+  body[data-view=lag] .keys { height: 130px; }
+  body[data-view=lag]:not(.showkeys) .surface :is(.keys, .status, #octaves, #chordWrap) { display: none; }
+  body[data-view=lag]:not(.showkeys) #keysToggle { flex: 1; color: var(--dim); }
 }
 @media (max-width: 350px) {
   .top { gap: 5px; }
