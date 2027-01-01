@@ -49,7 +49,7 @@ const store = {
 const FX = [{ reverb: .24, echo: 0 }, { reverb: .15, echo: 0 }, { reverb: .47, echo: 0 }, { reverb: .47, echo: 0 }];
 const withFx = s => { s.tracks.forEach((tr, i) => { tr.reverb ??= FX[i].reverb; tr.echo ??= FX[i].echo; }); return s; };
 const newSong = () => withFx({
-  bpm: 90, swing: 0, bars: 2, key: 0, scale: 'minor', quant: true,
+  bpm: 90, swing: 0, pump: 0, bars: 2, key: 0, scale: 'minor', quant: true,
   tracks: [
     { inst: 'kit', vol: .8, tone: 1, mute: false, notes: [] },
     { inst: 'bass', vol: .75, tone: 1, mute: false, notes: [] },
@@ -174,7 +174,7 @@ const EXAMPLES = {
 };
 function exampleSong(x) {
   const s = newSong();
-  for (const k of ['bpm', 'swing', 'bars', 'scale', 'key']) if (x[k] != null) s[k] = x[k];
+  for (const k of ['bpm', 'swing', 'pump', 'bars', 'scale', 'key']) if (x[k] != null) s[k] = x[k];
   for (const [i, inst] of Object.entries(x.inst || {})) s.tracks[i].inst = inst;
   for (const [i, vol] of Object.entries(x.vol || {})) s.tracks[i].vol = vol;
   const partNotes = (p, bars) => {
@@ -318,7 +318,10 @@ function scheduleStep(engine, k, t, { part, s, len }, exporting) {
     for (const n of partNotes(part, i)) {
       if (startStep(n, len) !== s || n._open || (k <= n._skip && !exporting)) continue;
       const late = song.quant ? (s % 2 ? song.swing * stepDur : 0) : (n.t - Math.floor(n.t)) * stepDur;
-      if (i === 0) engine.drum(n.n, n.v, t + late);
+      if (i === 0) {
+        engine.drum(n.n, n.v, t + late);
+        if (n.n === 0 && song.pump) engine.pump(song.pump, t + late, stepDur);
+      }
       else engine.note(i, tr.inst, n.n, n.v, t + late, Math.max(.05, n.d * stepDur * .96), false);
     }
   });
@@ -932,7 +935,7 @@ function syncSetup() {
   const tr = song.tracks[sel];
   $('bpm').textContent = song.bpm;
   $('bars').value = song.bars; $('key').value = song.key; $('scale').value = song.scale;
-  $('swing').value = song.swing; $('quant').checked = song.quant;
+  $('swing').value = song.swing; $('pump').value = song.pump || 0; $('quant').checked = song.quant;
   for (const p of FADERS) $(p).value = tr[p];
   $('setupTrack').textContent = TRACKS[sel].name;
   $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord; $('partsOn').checked = ui.parts;
@@ -952,7 +955,7 @@ function setBars(bars) {
 };
 $('key').onchange = e => { checkpoint(); song.key = +e.target.value; changed(); renderAll(); };
 $('scale').onchange = e => { checkpoint(); song.scale = e.target.value; changed(); renderAll(); };
-$('swing').oninput = e => { song.swing = +e.target.value; changed(); };
+for (const p of ['swing', 'pump']) $(p).oninput = e => { song[p] = +e.target.value; changed(); };
 $('quant').onchange = e => { song.quant = e.target.checked; changed(); paint(); };
 for (const p of FADERS) $(p).oninput = e => { song.tracks[sel][p] = +e.target.value; applyBuses(); changed(); };
 $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); renderKeys(); };
@@ -1284,7 +1287,7 @@ function sanitizeSong(x) {
   const s = newSong();
   if (!Array.isArray(x?.tracks)) throw new Error('Ikke en låt');
   s.bpm = Math.round(num(x.bpm, 50, 200, s.bpm));
-  s.swing = num(x.swing, 0, .5, 0);
+  s.swing = num(x.swing, 0, .5, 0); s.pump = num(x.pump, 0, 1, 0);
   s.bars = [1, 2, 4].includes(x.bars) ? x.bars : 2;
   s.key = Math.round(num(x.key, 0, 11, 0));
   if (typeof x.scale === 'string' && Object.hasOwn(SCALES, x.scale)) s.scale = x.scale;

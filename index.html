@@ -50,24 +50,31 @@
 </header>
 
 <section id="setup" class="setup" aria-label="Oppsett">
-  <label>Lengde
-    <select id="bars"><option value="1">1 takt</option><option value="2">2 takter</option><option value="4">4 takter</option></select>
-  </label>
-  <label>Toneart <select id="key"></select></label>
-  <label>Skala <select id="scale"></select></label>
-  <label>Swing <input id="swing" type="range" min="0" max="0.5" step="0.02"></label>
-  <label class="check"><input id="quant" type="checkbox"> Rett opp timing</label>
-  <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
-  <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
-  <label class="check"><input id="partsOn" type="checkbox"> Låtdeler (vers og refreng)</label>
-  <div class="trackfx" role="group" aria-labelledby="setupTrack">
+  <div class="setgroup" role="group" aria-labelledby="setupSong">
+    <strong id="setupSong">Låt</strong>
+    <label>Lengde
+      <select id="bars"><option value="1">1 takt</option><option value="2">2 takter</option><option value="4">4 takter</option></select>
+    </label>
+    <label>Toneart <select id="key"></select></label>
+    <label>Skala <select id="scale"></select></label>
+    <label>Swing <input id="swing" type="range" min="0" max="0.5" step="0.02"></label>
+    <label title="De andre sporene dukker ned når basstromma slår">Pumping <input id="pump" type="range" min="0" max="1" step="0.01"></label>
+  </div>
+  <div class="setgroup own" role="group" aria-labelledby="setupTrack">
     <strong id="setupTrack"></strong>
     <label>Volum <input id="vol" type="range" min="0" max="1" step="0.01"></label>
     <label>Mørk/lys <input id="tone" type="range" min="0" max="1" step="0.01"></label>
     <label>Romklang <input id="reverb" type="range" min="0" max="1" step="0.01"></label>
     <label>Ekko <input id="echo" type="range" min="0" max="1" step="0.01"></label>
   </div>
-  <button id="checkUpdate" hidden>Se etter ny versjon</button>
+  <div class="setgroup checks" role="group" aria-labelledby="setupMisc">
+    <strong id="setupMisc">Valg</strong>
+    <label class="check"><input id="quant" type="checkbox"> Rett opp timing</label>
+    <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
+    <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
+    <label class="check"><input id="partsOn" type="checkbox"> Låtdeler (vers og refreng)</label>
+    <button id="checkUpdate" hidden>Se etter ny versjon</button>
+  </div>
   <button id="closeSetup" class="slim">Ferdig</button>
 </section>
 

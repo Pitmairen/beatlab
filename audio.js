@@ -110,8 +110,9 @@ class Engine {
       const filter = c.createBiquadFilter(), vol = c.createGain(), send = c.createGain(), echo = c.createGain();
       filter.type = 'lowpass'; filter.frequency.value = 18000;
       send.gain.value = echo.gain.value = 0;
-      filter.connect(vol); vol.connect(this.master); vol.connect(send).connect(reverb); vol.connect(echo).connect(this.delay);
-      return { input: filter, filter, vol, send, echo, voices: new Set() };
+      const duck = c.createGain();
+      filter.connect(vol).connect(duck); duck.connect(this.master); duck.connect(send).connect(reverb); duck.connect(echo).connect(this.delay);
+      return { input: filter, filter, vol, duck, send, echo, voices: new Set() };
     });
   }
 
@@ -129,6 +130,14 @@ class Engine {
   setFx(i, reverb, echo, instant) {
     const b = this.buses[i], set = (p, v) => instant ? p.value = v : p.setTargetAtTime(v, this.now, .015);
     set(b.send.gain, reverb * reverb * .9); set(b.echo.gain, echo * echo * .8);
+  }
+  // Basstromma dytter de andre sporene ned, og de kommer tilbake i løpet av slaget
+  pump(amount, t, step) {
+    t = Math.max(t, this.now);
+    for (const { duck } of this.buses.slice(1)) {
+      duck.gain.setTargetAtTime(1 - .92 * amount, t, .004);
+      duck.gain.setTargetAtTime(1, t + .04, step * 1.1);
+    }
   }
   // Tre sekstendeler mellom hvert ekko, så det havner mellom slagene
   setEchoTime(step, instant) {

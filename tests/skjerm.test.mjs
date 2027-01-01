@@ -125,3 +125,20 @@ test('logoen viser slagene i takten mens musikken går', async t => {
   await press(page, '#play'); await page.waitForTimeout(60);
   await check(page, () => !$('mark').dataset.beat);
 });
+
+test('alt i Oppsett får plass i sitt eget felt på alle bredder', async t => {
+  const page = await open(t, [2533, 1100]);
+  await page.evaluate(() => { $('checkUpdate').hidden = false; toggleSetup(true); });
+  for (const width of [700, 740, 1000, 1039, 1040, 1099, 1289, 1440, 1699, 1700, 1920, 2533]) {
+    await page.setViewportSize({ width, height: 800 });
+    const bad = await page.evaluate(() => [...document.querySelectorAll('.setgroup')].flatMap(g => {
+      const box = g.getBoundingClientRect(), items = [...g.querySelectorAll('strong, select, input, button')];
+      return items.filter((e, i) => {
+        const a = e.getBoundingClientRect();
+        return a.right > box.right || a.left < box.left || a.bottom > box.bottom + 1 || (e.type === 'range' && a.width < 50)
+          || items.slice(0, i).some(o => { const b = o.getBoundingClientRect(); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; });
+      }).map(e => e.id || e.textContent);
+    }));
+    assert.deepEqual(bad, [], `bredde ${width}`);
+  }
+});

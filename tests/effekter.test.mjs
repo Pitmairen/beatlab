@@ -57,3 +57,40 @@ test('lydfilen får med ekkoet', async t => {
   });
   assert.ok(wet > 20 && wet > dry * 10, `uten ${dry}, med ${wet}`);
 });
+
+test('pumping demper de andre sporene når basstromma slår, men ikke ellers', async t => {
+  const page = await open(t);
+  const r = await page.evaluate(async () => {
+    // Lang akkord og basstromme på hvert slag ved 120. Trommelyden er skrudd av, så bare akkorden måles
+    const play = async (pump, { kick = 0, mute = false } = {}) => {
+      const s = newSong(); Object.assign(s, { bpm: 120, bars: 1, pump });
+      s.tracks[0].vol = 0; s.tracks[0].mute = mute; s.tracks[0].notes = [0, 4, 8, 12].map(t => ({ t, d: 1, n: kick, v: .85 }));
+      s.tracks[2].inst = 'organ'; s.tracks[2].reverb = 0; s.tracks[2].notes = [{ t: 0, d: 16, n: 60, v: .8 }];
+      loadSong(s);
+      const v = new DataView(await (await renderWav()).arrayBuffer()), rate = engine.ctx.sampleRate;
+      return at => { let e = 0, n = 0; for (let i = Math.round(at * rate); i < (at + .03) * rate; i++, n++) e += v.getInt16(44 + i * 4, true) ** 2; return 10 * Math.log10(e / n + 1e-6); };
+    };
+    const full = await play(1), half = await play(.5), off = await play(0), hat = await play(1, { kick: 3 }), muted = await play(1, { mute: true });
+    // Rett etter slag 2, og rett før slag 3
+    return Object.fromEntries(Object.entries({ full, half, off, hat, muted }).map(([k, f]) => [k, [f(.515), f(.96)]]));
+  });
+  t.diagnostic(JSON.stringify(r));
+  const dip = k => r[k][1] - r[k][0];
+  assert.ok(dip('full') > 12, `full: ${dip('full')}`);
+  assert.ok(dip('half') > 3 && dip('half') < dip('full') - 5, `halv: ${dip('half')}`);
+  for (const k of ['off', 'hat', 'muted']) assert.ok(Math.abs(dip(k)) < 1.5, `${k}: ${dip(k)}`);
+  assert.ok(Math.abs(r.full[1] - r.off[1]) < 2, 'lyden skal være tilbake før neste slag');
+});
+
+test('pumping lagres med låta, og lyden er tilbake når musikken stopper', async t => {
+  const page = await open(t);
+  await page.evaluate(() => { loadSong(exampleSong(EXAMPLES.House)); toggleSetup(true); });
+  await page.fill('#pump', '1');
+  await check(page, async () => (await decodeSong(await encodeSong('x'))).song.pump === 1);
+  await page.evaluate(() => { start(); window.low = 1; window.timer = setInterval(() => { low = Math.min(low, engine.buses[2].duck.gain.value); }, 5); });
+  await page.waitForFunction(() => low < .6);
+  await page.evaluate(() => stop()); await page.waitForTimeout(900);
+  await check(page, () => engine.buses[2].duck.gain.value > .97 && engine.buses[0].duck.gain.value === 1);
+  await page.evaluate(() => { const old = JSON.parse(JSON.stringify(song)); delete old.pump; loadSong(old); });
+  await check(page, () => +$('pump').value === 0);
+});
