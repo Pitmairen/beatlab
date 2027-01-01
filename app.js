@@ -1512,7 +1512,7 @@ const wholeSong = () => ui.parts && song.order.length > 1;
 $('shareLink').onclick = async () => {
   if (isEmpty(song.parts?.map((_, p) => p))) { $('shareMsg').textContent = 'Låta er tom. Lag noe først!'; return; }
   const name = $('songName').value.trim();
-  const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://pitmairen.github.io/beatlab/';
+  const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://beatlab.myr1.net/';
   const url = base + '#b=' + await encodeSong(name);
   if (touch.matches && navigator.share) {
     try { await navigator.share({ title: name || 'Beatlab', url }); return; } catch (e) { if (e.name === 'AbortError') return; }

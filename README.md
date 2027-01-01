@@ -2,7 +2,7 @@
 
 Lag enkle beats og lær å spille, rett i nettleseren. Laget for nybegynnere, med eller uten MIDI-keyboard.
 
-**Prøv den: https://pitmairen.github.io/beatlab/**
+**Prøv den: https://beatlab.myr1.net/**
 
 ![Beatlab med en trommebeat i rutenettet](docs/skjermbilde.png)
 
