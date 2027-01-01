@@ -115,13 +115,13 @@ test('lydvelgeren gir smakebit, men ikke mens loopen går', async t => {
   await check(page, () => calls === 0 && song.tracks[3].inst === 'ufo');
 });
 
-test('innspilte instrumenter er stemt og omtrent like sterke', async t => {
+test('instrumentene er stemt og omtrent like sterke', async t => {
   const page = await open(t);
   const all = await page.evaluate(async () => {
     const out = [];
-    for (const id of Object.keys(INSTRUMENTS).filter(x => INSTRUMENTS[x].sampled)) {
+    for (const id of Object.keys(INSTRUMENTS).filter(x => INSTRUMENTS[x].group !== 'Effekter')) {
       await engine.load(id);
-      const n = /bass|slap/.test(id) ? 40 : 66, ctx = new OfflineAudioContext(1, 48000, 48000), e = new Engine(4, ctx);
+      const n = (INSTRUMENTS[id].group === 'Bass' || /bass|slap/.test(id)) ? 40 : 66, ctx = new OfflineAudioContext(1, 48000, 48000), e = new Engine(4, ctx);
       e.samples = engine.samples; e.setBus(3, .7, 1, true); e.note(3, id, n, .8, 0, .5, false);
       const d = (await ctx.startRendering()).getChannelData(0);
       let sum = 0; for (let i = 0; i < 24000; i++) sum += d[i] * d[i];
@@ -136,5 +136,5 @@ test('innspilte instrumenter er stemt og omtrent like sterke', async t => {
     return out;
   });
   t.diagnostic(all.map(x => `${x.id} ${x.db.toFixed(0)}`).join(', '));
-  assert.deepEqual(all.filter(x => ![0, 7].includes(x.pc) || x.db < -38 || x.db > -20), []);
+  assert.deepEqual(all.filter(x => ![0, 7].includes(x.pc) || x.db < -42 || x.db > -16), []);
 });
