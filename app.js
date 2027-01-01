@@ -301,6 +301,7 @@ function bindMidi() {
 function renderMidi(error) {
   const inputs = midiInputs();
   $('midiDot').classList.toggle('on', inputs.length > 0);
+  $('midiTip').hidden = !midi || inputs.length > 0;
   $('midiConnect').hidden = !!midi || !navigator.requestMIDIAccess;
   $('midiStatus').textContent = error
     || (!navigator.requestMIDIAccess ? 'Denne nettleseren støtter ikke MIDI-keyboard. Bruk Chrome, Edge eller Firefox på PC. Du kan fortsatt spille på skjermen.'

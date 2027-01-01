@@ -145,6 +145,8 @@ h2 { margin: 0 0 8px; font-size: 20px; }
 h3 { margin: 20px 0 6px; font-size: 16px; }
 dialog p { margin: 6px 0 10px; color: var(--dim); }
 dialog p.msg { color: var(--b3); }
+.tip { margin: 10px 0; padding: 10px 12px; border-radius: 6px; background: var(--raised); }
+.tip p { margin: 6px 0 0; color: var(--text); }
 .row { display: flex; gap: 8px; }
 .wrap { flex-wrap: wrap; }
 #songName { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--case); font-size: 16px; }
