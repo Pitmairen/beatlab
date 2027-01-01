@@ -1,0 +1,713 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const mod = (a, n) => ((a % n) + n) % n;
+
+/* ---------- Musikk ---------- */
+const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SCALES = {
+  major: { name: 'Dur (glad)', pcs: [0, 2, 4, 5, 7, 9, 11] },
+  minor: { name: 'Moll (trist)', pcs: [0, 2, 3, 5, 7, 8, 10] },
+  pentMajor: { name: 'Pentaton dur', pcs: [0, 2, 4, 7, 9], parent: 'major' },
+  pentMinor: { name: 'Pentaton moll', pcs: [0, 3, 5, 7, 10], parent: 'minor' },
+  blues: { name: 'Blues', pcs: [0, 3, 5, 6, 7, 10], parent: 'minor' },
+};
+const CHORDS = { '0,4,7': '', '0,3,7': 'm', '0,4,7,10': '7', '0,4,7,11': 'maj7', '0,3,7,10': 'm7', '0,3,6': 'dim', '0,4,8': 'aug', '0,5,7': 'sus4', '0,2,7': 'sus2' };
+const TRACKS = [
+  { name: 'Trommer', color: '#e2492f' },
+  { name: 'Bass', color: '#ee8a2a', lo: 28, hi: 52, kb: 36 },
+  { name: 'Akkorder', color: '#f2c53d', lo: 48, hi: 72, kb: 48 },
+  { name: 'Melodi', color: '#7fc4b8', lo: 60, hi: 84, kb: 60 },
+];
+const BEAT = ['#e2492f', '#ee8a2a', '#f2c53d', '#efe8d8'];
+
+const inScale = (n, scale = song.scale) => SCALES[scale].pcs.includes(mod(n - song.key, 12));
+const snap = (n, scale) => { for (const d of [0, -1, 1, -2, 2]) if (inScale(n + d, scale)) return n + d; return n; };
+function chordFrom(n) {
+  const scale = SCALES[song.scale].parent || song.scale, pcs = SCALES[scale].pcs;
+  const root = snap(n, scale), i = pcs.indexOf(mod(root - song.key, 12));
+  return [0, 2, 4].map(k => root + mod(pcs[(i + k) % 7] - pcs[i], 12));
+}
+function nameNotes(notes) {
+  const pcs = [...new Set(notes.map(n => mod(n, 12)))];
+  if (!pcs.length) return '';
+  const low = mod(Math.min(...notes), 12);
+  for (const r of [low, ...pcs.filter(p => p !== low)]) {
+    const suffix = CHORDS[pcs.map(p => mod(p - r, 12)).sort((a, b) => a - b).join()];
+    if (suffix != null) return NOTE[r] + suffix + (r !== low ? '/' + NOTE[low] : '');
+  }
+  return pcs.map(p => NOTE[p]).join(' ');
+}
+
+/* ---------- Låt ---------- */
+// En tone: t = start i 16-deler, d = lengde i 16-deler, n = MIDI-tone (eller trommenr.), v = styrke 0-1
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('beatlab.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('beatlab.' + k, JSON.stringify(v)); } catch { /* privat modus / fullt */ } },
+};
+const newSong = () => ({
+  bpm: 90, swing: 0, bars: 2, key: 0, scale: 'minor', quant: true,
+  tracks: [
+    { inst: 'kit', vol: .8, tone: 1, mute: false, notes: [] },
+    { inst: 'bass', vol: .75, tone: 1, mute: false, notes: [] },
+    { inst: 'piano', vol: .7, tone: 1, mute: false, notes: [] },
+    { inst: 'lead', vol: .7, tone: 1, mute: false, notes: [] },
+  ],
+});
+// Trommer: streng per lyd, x = slag, o = svakt slag
+const EXAMPLES = {
+  'Hip-hop': { bpm: 88, swing: .2, drums: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.' } },
+  'House': { bpm: 124, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' } },
+  'Rock': { bpm: 112, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' } },
+  'Trap': { bpm: 140, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 1: 'sub' } },
+  'Hel låt': {
+    bpm: 84, swing: .2, bars: 4, scale: 'minor', key: 9, inst: { 3: 'pluck' },
+    drums: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' },
+    notes: {
+      1: [[0, 6, 33], [7, 3, 33], [10, 4, 40], [16, 6, 29], [23, 3, 29], [26, 4, 36], [32, 6, 36], [39, 3, 36], [42, 4, 43], [48, 6, 31], [55, 3, 31], [58, 4, 38]],
+      2: [[0, 14, 57], [0, 14, 60], [0, 14, 64], [16, 14, 57], [16, 14, 60], [16, 14, 65], [32, 14, 55], [32, 14, 60], [32, 14, 64], [48, 14, 55], [48, 14, 59], [48, 14, 62]],
+      3: [[0, 2, 76], [3, 2, 74], [6, 4, 72], [12, 2, 69], [16, 2, 72], [19, 2, 74], [22, 6, 72], [32, 2, 76], [35, 2, 79], [38, 4, 76], [44, 2, 72], [48, 3, 74], [52, 2, 72], [54, 6, 71]],
+    },
+  },
+  'Tom låt': {},
+};
+function exampleSong(x) {
+  const s = newSong();
+  for (const k of ['bpm', 'swing', 'bars', 'scale', 'key']) if (x[k] != null) s[k] = x[k];
+  for (const [i, inst] of Object.entries(x.inst || {})) s.tracks[i].inst = inst;
+  for (const [n, pat] of Object.entries(x.drums || {}))
+    for (let b = 0; b < s.bars; b++) [...pat].forEach((ch, i) => ch !== '.' && s.tracks[0].notes.push({ t: b * 16 + i, d: 1, n: +n, v: ch === 'x' ? .85 : .4 }));
+  for (const [i, list] of Object.entries(x.notes || {})) s.tracks[i].notes = list.map(([t, d, n]) => ({ t, d, n, v: .75 }));
+  return s;
+}
+
+let song = store.get('song', null) || exampleSong(EXAMPLES['Hip-hop']);
+let sel = 0, page = 0, view = 'lag', kbLow = 60, noteLen = 2;
+let ui = { lock: false, chord: true, click: true, ...store.get('ui', {}) };
+const loopLen = () => song.bars * 16;
+const startStep = n => mod(song.quant ? Math.round(n.t) : Math.floor(n.t), loopLen());
+
+const clean = (k, v) => k[0] === '_' ? undefined : v;
+const undoStack = [];
+function checkpoint() {
+  const snapshot = JSON.stringify(song, clean);
+  if (undoStack.at(-1) !== snapshot) undoStack.push(snapshot);
+  if (undoStack.length > 60) undoStack.shift();
+  $('undo').disabled = false;
+}
+let saveTimer;
+function changed() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
+function saveNow() { store.set('song', JSON.parse(JSON.stringify(song, clean))); }
+addEventListener('pagehide', saveNow);
+
+const engine = new Engine(TRACKS.length);
+const applyBuses = () => song.tracks.forEach((t, i) => engine.setBus(i, t.vol, t.tone));
+function loadSong(s) {
+  song = s; page = 0;
+  TRACKS.forEach((_, i) => engine.silence(i));
+  if (playing) rebase();
+  applyBuses(); changed(); renderAll();
+}
+
+/* ---------- Avspilling ---------- */
+let playing = false, recording = false, origin = 0, nextStep = 0, stepDur = 60 / song.bpm / 4, recordingEmpty = false;
+const timeOf = k => origin + k * stepDur;
+function rebase() {
+  const t = timeOf(nextStep);
+  stepDur = 60 / song.bpm / 4;
+  origin = t - nextStep * stepDur;
+}
+function start(countIn) {
+  unlock();
+  stepDur = 60 / song.bpm / 4;
+  nextStep = countIn ? -16 : 0;
+  origin = engine.now + .1 - nextStep * stepDur;
+  playing = true;
+  tick(); renderTransport();
+}
+function stop() {
+  stopRecording();
+  playing = false;
+  TRACKS.forEach((_, i) => engine.silence(i));
+  renderTransport(); showPlayhead(-1);
+}
+function startRecording() {
+  checkpoint();
+  recording = true; recordingEmpty = true;
+  if (!playing) start(true);
+  renderTransport();
+}
+function stopRecording() {
+  if (!recording) return;
+  for (const h of held.values()) closeRec(h);
+  recording = false;
+  if (recordingEmpty) { undoStack.pop(); $('undo').disabled = !undoStack.length; }
+  changed(); renderTransport();
+}
+function tick() {
+  if (!playing) return;
+  const ahead = document.hidden ? 1.4 : .12; // bakgrunnsfaner får sjeldnere timere
+  while (timeOf(nextStep) < engine.now + ahead) {
+    if (timeOf(nextStep) > engine.now - .06) playStep(nextStep);
+    nextStep++;
+  }
+}
+setInterval(tick, 25);
+
+function playStep(k) {
+  const t = timeOf(k), s = mod(k, loopLen());
+  if (k % 4 === 0 && (k < 0 || (recording && ui.click))) engine.click(t, k % 16 === 0);
+  if (k < 0) return;
+  song.tracks.forEach((tr, i) => {
+    if (tr.mute) return;
+    for (const n of tr.notes) {
+      if (startStep(n) !== s || n._open || k <= n._skip) continue;
+      const late = song.quant ? (s % 2 ? song.swing * stepDur : 0) : (n.t - Math.floor(n.t)) * stepDur;
+      if (i === 0) engine.drum(n.n, n.v, t + late);
+      else engine.note(i, tr.inst, n.n, n.v, t + late, Math.max(.05, n.d * stepDur * .96), false);
+    }
+  });
+}
+
+/* ---------- Spill og opptak ---------- */
+const held = new Map(); // id -> { bus, raw, notes, voices, recs }
+let sustain = false; const sustained = new Set();
+
+// Hvor i loopen spilleren mente å treffe: det man hører er forsinket, så vi trekker fra det
+const positionNow = ts => {
+  const late = ts ? Math.min(.1, Math.max(0, (performance.now() - ts) / 1000)) : 0;
+  return (engine.now - late - engine.latency - origin) / stepDur;
+};
+function record(track, n, v, pos) {
+  if (!recording || pos < -1) return null;
+  pos = Math.max(0, pos);
+  const note = { t: mod(pos, loopLen()), d: 1, n, v, _skip: Math.round(pos), _from: pos, _open: track > 0 };
+  const notes = song.tracks[track].notes;
+  // Samme tone på samme sted erstattes i stedet for å dobles
+  const dup = notes.findIndex(x => x.n === n && !x._open && startStep(x) === startStep(note));
+  if (dup >= 0) notes.splice(dup, 1);
+  notes.push(note);
+  recordingEmpty = false;
+  if (track === sel) paint();
+  return note;
+}
+function closeRec(h, ts) {
+  for (const r of h.recs) if (r._open) { r.d = Math.min(loopLen(), Math.max(.5, positionNow(ts) - r._from)); r._open = false; }
+  if (h.recs.length) { changed(); if (h.bus === sel) paint(); }
+}
+function hitDrum(n, v, ts) {
+  unlock();
+  engine.drum(n, v, engine.now);
+  if (record(0, n, v, positionNow(ts))) changed();
+  if (sel === 0) {
+    flash(n);
+    $('status').textContent = DRUMS[n];
+  }
+}
+function noteOn(id, raw, v, ts) {
+  unlock();
+  if (held.has(id)) noteOff(id);
+  const learning = view === 'laer', tr = song.tracks[sel];
+  const n = ui.lock && !learning ? snap(raw) : raw;
+  const notes = sel === 2 && ui.chord && !learning ? chordFrom(n) : [n];
+  const pos = positionNow(ts);
+  held.set(id, {
+    bus: sel, raw, notes,
+    voices: notes.map(x => engine.note(sel, tr.inst, x, v, engine.now, null, true)),
+    recs: learning ? [] : notes.map(x => record(sel, x, v, pos)).filter(Boolean),
+  });
+  showHeld(n);
+  if (learning) lessonInput(raw);
+}
+function noteOff(id, ts) {
+  const h = held.get(id);
+  if (!h) return;
+  held.delete(id);
+  closeRec(h, ts);
+  if (sustain) h.voices.forEach(x => sustained.add(x)); else h.voices.forEach(x => x.off(engine.now));
+  showHeld();
+}
+function setSustain(on) {
+  sustain = on;
+  if (!on) { sustained.forEach(v => v.off(engine.now)); sustained.clear(); }
+}
+function releaseAll() { for (const id of [...held.keys()]) noteOff(id); setSustain(false); }
+
+function unlock() {
+  if (engine.ctx.state !== 'running') engine.ctx.resume();
+}
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* bare iOS */ }
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, unlock, true);
+
+/* ---------- MIDI ---------- */
+const MIDI_DEFAULT = { pads: {}, cc: { 74: 'tone', 7: 'vol' } };
+let midiMap = store.get('midi', null) || structuredClone(MIDI_DEFAULT);
+let midi = null, learn = null; // learn: { pads: nr } eller { cc: navn }
+const GM = { 35: 0, 36: 0, 37: 6, 38: 1, 39: 2, 40: 1, 41: 5, 42: 3, 43: 5, 44: 3, 45: 5, 46: 4, 47: 5, 48: 5, 49: 7, 50: 5, 51: 7 };
+const WHITE_DRUM = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+
+function onMidi(e) {
+  const [st, d1, d2 = 0] = e.data, type = st & 0xf0, ch = (st & 15) + 1, ts = e.timeStamp;
+  const id = `m${e.target.id}:${ch}:${d1}`;
+  if (type === 0x90 && d2 > 0) {
+    const key = ch + ':' + d1;
+    if (learn?.pads != null) return learnPad(key);
+    const v = d2 / 127;
+    let drum = midiMap.pads[key];
+    if (drum == null && ch === 10) drum = GM[d1] ?? d1 % 8;
+    if (drum == null && sel === 0 && view !== 'laer') drum = WHITE_DRUM[d1 % 12] ?? 7;
+    if (drum != null) hitDrum(drum, v, ts); else noteOn(id, d1, v, ts);
+  } else if (type === 0x80 || type === 0x90) noteOff(id, ts);
+  else if (type === 0xe0) engine.bend.offset.setTargetAtTime((((d2 << 7) | d1) - 8192) / 8192 * 200, engine.now, .005);
+  else if (type === 0xb0) {
+    if (learn?.cc) {
+      for (const k in midiMap.cc) if (midiMap.cc[k] === learn.cc) delete midiMap.cc[k];
+      midiMap.cc[d1] = learn.cc; store.set('midi', midiMap); learn = null;
+      $('learnMsg').textContent = 'Knotten er koblet til.';
+    } else if (d1 === 64) setSustain(d2 >= 64);
+    else if (d1 === 120 || d1 === 123) releaseAll();
+    else if (midiMap.cc[d1]) { song.tracks[sel][midiMap.cc[d1]] = d2 / 127; applyBuses(); changed(); syncSetup(); }
+    else if (d1 === 1) engine.vibrato.gain.setTargetAtTime(d2 / 127 * 45, engine.now, .01);
+  }
+}
+function learnPad(key) {
+  for (const k in midiMap.pads) if (midiMap.pads[k] === learn.pads && k !== key) delete midiMap.pads[k];
+  midiMap.pads[key] = learn.pads;
+  engine.drum(learn.pads, .8, engine.now);
+  learn = learn.pads < 7 ? { pads: learn.pads + 1 } : null;
+  if (!learn) store.set('midi', midiMap);
+  $('learnMsg').textContent = learn ? 'Slå på paden for: ' + DRUMS[learn.pads] : 'Ferdig! Padsene er klare.';
+}
+async function connectMidi() {
+  if (!navigator.requestMIDIAccess) return renderMidi();
+  try {
+    midi = await navigator.requestMIDIAccess();
+    midi.onstatechange = bindMidi;
+    bindMidi();
+  } catch { renderMidi('Nettleseren fikk ikke lov til å bruke MIDI. Gi tillatelse ved adressefeltet, og prøv igjen.'); }
+}
+const midiInputs = () => midi ? [...midi.inputs.values()].filter(i => i.state === 'connected' && !/midi through/i.test(i.name)) : [];
+function bindMidi() {
+  if (!midiInputs().length) releaseAll();
+  midiInputs().forEach(i => { i.onmidimessage = onMidi; });
+  renderMidi();
+}
+function renderMidi(error) {
+  const inputs = midiInputs();
+  $('midiDot').classList.toggle('on', inputs.length > 0);
+  $('midiConnect').hidden = !!midi || !navigator.requestMIDIAccess;
+  $('midiStatus').textContent = error
+    || (!navigator.requestMIDIAccess ? 'Denne nettleseren støtter ikke MIDI-keyboard. Bruk Chrome, Edge eller Firefox på PC. Du kan fortsatt spille på skjermen.'
+      : inputs.length ? 'Tilkoblet: ' + inputs.map(i => i.name).join(', ')
+      : midi ? 'Fant ingen keyboard. Koble det til med USB og slå det på, så dukker det opp her.'
+      : 'Koble keyboardet til med USB, og trykk «Koble til».');
+}
+$('midiConnect').onclick = connectMidi;
+$('learnPads').onclick = () => { connectMidiIfNeeded(); learn = { pads: 0 }; $('learnMsg').textContent = 'Slå på paden for: ' + DRUMS[0]; };
+$('learnTone').onclick = () => { connectMidiIfNeeded(); learn = { cc: 'tone' }; $('learnMsg').textContent = 'Vri på knotten som skal styre klangen.'; };
+$('learnVol').onclick = () => { connectMidiIfNeeded(); learn = { cc: 'vol' }; $('learnMsg').textContent = 'Vri på knotten som skal styre volumet.'; };
+$('resetMidi').onclick = () => { midiMap = structuredClone(MIDI_DEFAULT); learn = null; store.set('midi', midiMap); $('learnMsg').textContent = 'Nullstilt.'; };
+$('midiDlg').addEventListener('close', () => { if (learn?.pads) store.set('midi', midiMap); learn = null; $('learnMsg').textContent = ''; });
+function connectMidiIfNeeded() { if (!midi) connectMidi(); }
+
+/* ---------- Spor og rutenett ---------- */
+const narrow = matchMedia('(max-width: 699px)');
+const pageSize = () => narrow.matches ? 8 : 16;
+let rowsKey = '', rowNotes = [], cells = []; // cells[rad][kolonne]
+
+const MUTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/>';
+function renderTracks() {
+  $('tracks').replaceChildren(...TRACKS.map((t, i) => {
+    const muted = song.tracks[i].mute;
+    const box = el('div', 'track' + (i === sel ? ' sel' : '') + (muted ? ' muted' : ''));
+    box.style.setProperty('--c', t.color);
+    const pick = el('button', 'pick', t.name), mute = el('button', 'mute');
+    pick.setAttribute('aria-pressed', i === sel);
+    pick.onclick = () => selectTrack(i);
+    mute.innerHTML = MUTE_SVG + (muted ? '<path d="M16 9l6 6M22 9l-6 6"/></svg>' : '<path d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg>');
+    mute.setAttribute('aria-label', 'Demp ' + t.name); mute.setAttribute('aria-pressed', muted);
+    mute.onclick = () => { song.tracks[i].mute = !muted; if (!muted) engine.silence(i); changed(); renderTracks(); };
+    box.append(pick, mute);
+    return box;
+  }));
+}
+function selectTrack(i) {
+  if (view === 'laer' && i === 0) setView('spill');
+  releaseAll();
+  sel = i;
+  if (i) kbLow = TRACKS[i].kb;
+  renderAll(); centerGrid();
+}
+function getRows() {
+  if (sel === 0) return DRUMS.map((_, i) => i);
+  const t = TRACKS[sel], set = new Set(song.tracks[sel].notes.map(n => n.n));
+  for (let n = t.lo; n <= t.hi; n++) if (inScale(n)) set.add(n);
+  return [...set].sort((a, b) => b - a);
+}
+function buildGrid(rows) {
+  const size = pageSize(), grid = $('grid'), top = grid.scrollTop;
+  rowNotes = rows; cells = [];
+  grid.style.setProperty('--cols', size);
+  grid.style.setProperty('--hit', TRACKS[sel].color);
+  grid.replaceChildren(...rows.map((n, r) => {
+    const label = sel === 0 ? (narrow.matches ? DRUMS_SHORT : DRUMS)[n] : NOTE[n % 12] + (Math.floor(n / 12) - 1);
+    const row = el('div', 'grow' + (sel ? ' mel' : '') + (sel && mod(n - song.key, 12) === 0 ? ' root' : ''));
+    row.append(el('span', '', sel === 0 ? DRUMS_SHORT[n] : label));
+    cells.push(Array.from({ length: size }, (_, c) => {
+      const b = el('button', 'cell');
+      if (Math.floor(c / 4) % 2) b.classList.add('alt');
+      if (c % 4 === 0 && c) b.classList.add('q');
+      if (sel === 0) b.style.setProperty('--hit', BEAT[Math.floor((page * size + c) / 4) % 4]);
+      b.setAttribute('aria-label', `${label}, steg ${page * size + c + 1}`);
+      b.onclick = () => toggleCell(r, page * size + c);
+      row.append(b);
+      return b;
+    }));
+    return row;
+  }));
+  grid.scrollTop = top;
+}
+function paint() {
+  const rows = getRows(), key = [sel, page, pageSize(), song.key, song.scale, rows].join('|');
+  if (key !== rowsKey) { rowsKey = key; buildGrid(rows); }
+  const size = pageSize(), from = page * size;
+  const state = new Map();
+  for (const n of song.tracks[sel].notes) {
+    if (n.t >= loopLen()) continue;
+    const s = startStep(n), len = sel ? Math.max(1, Math.round(n.d)) : 1;
+    for (let i = 0; i < len; i++) {
+      const k = n.n + ':' + (s + i);
+      if (i === 0) state.set(k, n.v < .5 ? 'soft' : 'on'); else if (!state.has(k)) state.set(k, 'tail');
+    }
+  }
+  rowNotes.forEach((n, r) => cells[r].forEach((b, c) => {
+    const s = state.get(n + ':' + (from + c));
+    b.classList.toggle('on', s === 'on' || s === 'soft');
+    b.classList.toggle('soft', s === 'soft');
+    b.classList.toggle('tail', s === 'tail');
+    b.setAttribute('aria-pressed', !!s);
+  }));
+}
+function toggleCell(r, step) {
+  const tr = song.tracks[sel], n = rowNotes[r];
+  const hit = tr.notes.find(x => x.n === n && step >= startStep(x) && step < startStep(x) + (sel ? Math.max(1, Math.round(x.d)) : 1));
+  const chord = sel === 2 && ui.chord;
+  checkpoint();
+  if (hit) {
+    const s = startStep(hit);
+    tr.notes = tr.notes.filter(x => chord ? startStep(x) !== s : x !== hit);
+  } else {
+    const notes = chord ? chordFrom(n) : [n], d = sel ? Math.min(noteLen, loopLen() - step) : 1;
+    tr.notes = tr.notes.filter(x => !(notes.includes(x.n) && startStep(x) === step));
+    for (const x of notes) tr.notes.push({ t: step, d, n: x, v: .8 });
+    if (!playing) notes.forEach(x => sel ? engine.note(sel, tr.inst, x, .8, engine.now, .25, false) : engine.drum(x, .8, engine.now));
+  }
+  changed(); paint();
+}
+function centerGrid() {
+  const grid = $('grid');
+  if (sel === 0) { grid.scrollTop = 0; return; }
+  const used = song.tracks[sel].notes.map(n => n.n);
+  const target = used.length ? (Math.max(...used) + Math.min(...used)) / 2 : TRACKS[sel].kb + 6;
+  const r = rowNotes.findIndex(n => n <= target);
+  const row = grid.children[Math.max(0, r)];
+  if (row) grid.scrollTop = row.offsetTop - grid.offsetTop - grid.clientHeight / 2;
+}
+function renderPages() {
+  const count = loopLen() / pageSize();
+  page = Math.min(page, count - 1);
+  $('pages').replaceChildren(...(count < 2 ? [] : Array.from({ length: count }, (_, i) => {
+    const b = el('button', i === page ? 'sel' : '', i + 1);
+    b.setAttribute('aria-label', 'Del ' + (i + 1)); b.setAttribute('aria-pressed', i === page);
+    b.onclick = () => { page = i; renderPages(); paint(); };
+    return b;
+  })));
+}
+let lastHead = -1;
+function showPlayhead(step) {
+  if (step === lastHead) return;
+  lastHead = step;
+  const size = pageSize(), c = step - page * size;
+  for (const row of cells) row.forEach((b, i) => b.classList.toggle('now', step >= 0 && i === c));
+  [...$('pages').children].forEach((b, i) => b.classList.toggle('now', step >= 0 && i === Math.floor(step / size)));
+}
+(function frame() {
+  if (playing) {
+    const pos = (engine.now - engine.latency - origin) / stepDur;
+    if (pos < 0 && recording) $('status').textContent = 'Gjør deg klar … ' + Math.min(4, Math.ceil(-pos / 4));
+    else if (/^Gjør/.test($('status').textContent)) $('status').textContent = 'Spill!';
+    showPlayhead(pos < 0 ? -1 : Math.floor(mod(pos, loopLen())));
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ---------- Tangenter og pads ---------- */
+let keyEls = new Map(), pcOctave = 60;
+function renderKeys() {
+  const box = $('keys');
+  keyEls = new Map();
+  box.style.setProperty('--accent', TRACKS[sel].color);
+  box.classList.toggle('pads', sel === 0);
+  $('octaves').hidden = sel === 0;
+  $('chordWrap').hidden = sel !== 2 || view === 'laer';
+  box.replaceChildren();
+  if (sel === 0) {
+    DRUMS.forEach((name, i) => {
+      const p = el('div', 'pad', name); p.dataset.n = i; p.style.setProperty('--hit', BEAT[i % 4]);
+      keyEls.set(i, p); box.append(p);
+    });
+    return;
+  }
+  const onlyScale = ui.lock && view !== 'laer';
+  const isWhite = n => !NOTE[mod(n, 12)].includes('#');
+  const isMain = n => onlyScale ? inScale(n) : isWhite(n);
+  const count = Math.max(8, Math.min(29, Math.floor(box.clientWidth / 42)));
+  const main = [];
+  kbLow = Math.max(24, Math.min(96, kbLow));
+  let n = kbLow;
+  for (; main.length < count && n < 128; n++) if (isMain(n)) main.push(n);
+  const w = 100 / main.length;
+  main.forEach((m, i) => {
+    const k = el('div', 'key w' + (inScale(m) ? ' in' : ''), NOTE[m % 12]);
+    k.style.left = i * w + '%'; k.style.width = w + '%'; k.dataset.n = m;
+    keyEls.set(m, k); box.append(k);
+    const next = m + 1;
+    if (!onlyScale && !isWhite(next) && i < main.length - 1) {
+      const b = el('div', 'key b' + (inScale(next) ? ' in' : ''), w * box.clientWidth / 100 > 44 ? NOTE[next % 12] : '');
+      b.style.left = (i + 1) * w - w * .31 + '%'; b.style.width = w * .62 + '%'; b.dataset.n = next;
+      keyEls.set(next, b); box.append(b);
+    }
+  });
+  showHeld(); showTarget();
+}
+function flash(n) {
+  const p = keyEls.get(n);
+  if (!p) return;
+  p.classList.add('down');
+  clearTimeout(p._t); p._t = setTimeout(() => p.classList.remove('down'), 110);
+}
+function showHeld(focus) {
+  if (sel === 0) return;
+  // Følg med hvis keyboardet spiller utenfor det som vises
+  if (focus != null && !keyEls.has(focus)) { kbLow = Math.floor(focus / 12) * 12; renderKeys(); }
+  const all = [...held.values()].flatMap(h => h.notes), down = new Set(all);
+  for (const [n, k] of keyEls) k.classList.toggle('down', down.has(n));
+  if (all.length) $('status').textContent = nameNotes(all);
+}
+const pointers = new Map();
+function pointerKey(e) {
+  const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('#keys [data-n]');
+  return hit ? +hit.dataset.n : null;
+}
+$('keys').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const n = pointerKey(e);
+  if (n == null) return;
+  pointers.set(e.pointerId, n);
+  if (sel === 0) hitDrum(n, .85, e.timeStamp); else noteOn('p' + e.pointerId, n, .8, e.timeStamp);
+});
+addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId) || sel === 0) return;
+  const n = pointerKey(e);
+  if (n == null || n === pointers.get(e.pointerId)) return;
+  pointers.set(e.pointerId, n);
+  noteOn('p' + e.pointerId, n, .8, e.timeStamp);
+});
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (pointers.delete(e.pointerId)) noteOff('p' + e.pointerId, e.timeStamp); });
+$('keys').addEventListener('contextmenu', e => e.preventDefault());
+$('octDown').onclick = () => { kbLow -= 12; renderKeys(); };
+$('octUp').onclick = () => { kbLow += 12; renderKeys(); };
+
+const PC_KEYS = { KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12 };
+addEventListener('keydown', e => {
+  if (e.repeat && (e.code === 'Space' || e.code in PC_KEYS) && !e.target.closest('input, select, dialog')) return e.preventDefault();
+  if (e.repeat || e.altKey || e.target.closest('dialog, select, input:not([type=checkbox]):not([type=range])')) return;
+  if ((e.ctrlKey || e.metaKey)) { if (e.code === 'KeyZ') { e.preventDefault(); undo(); } return; }
+  if (e.code === 'Space') { e.preventDefault(); playing ? stop() : start(); }
+  else if (e.code === 'KeyR') $('rec').click();
+  else if (/^Digit[1-8]$/.test(e.code)) hitDrum(e.code.slice(5) - 1, .85, e.timeStamp);
+  else if (e.code in PC_KEYS) {
+    const n = PC_KEYS[e.code];
+    if (sel === 0) hitDrum(WHITE_DRUM[n % 12] ?? 7, .85, e.timeStamp);
+    else noteOn('k' + e.code, Math.ceil(kbLow / 12) * 12 + n, .8, e.timeStamp);
+  }
+});
+// Mellomrom på en fokusert knapp skal bare starte/stoppe, ikke også trykke på knappen
+addEventListener('keyup', e => {
+  if (e.code === 'Space' && !e.target.closest('dialog, select, input')) e.preventDefault();
+  noteOff('k' + e.code, e.timeStamp);
+});
+addEventListener('blur', releaseAll);
+
+/* ---------- Lær ---------- */
+const LESSONS = [
+  { name: 'Fem fingre', text: 'Legg høyre tommel på C og én finger på hver hvite tangent bortover. Trykk på den gule tangenten.', fingers: true, notes: 'C D E F G F E D C E G E C' },
+  { name: 'Mary hadde et lite lam', text: 'Samme håndstilling, tommelen på C.', fingers: true, notes: 'E D C D E E E D D D E G G E D C D E E E E D D E D C' },
+  { name: 'Ode til gleden', text: 'Beethoven! Fortsatt med tommelen på C.', fingers: true, notes: 'E E F G G F E D C C D E E D D E E F G G F E D C C D E D C C' },
+  { name: 'Lisa gikk til skolen', text: 'Her må lillefingeren strekke seg opp til A.', notes: 'C D E F G G A A A A G A A A A G F F F F E E D D D D C' },
+  { name: 'Dine første akkorder', text: 'Hold tre tangenter samtidig: hopp over én hvit tangent mellom hver finger.', notes: 'C-E-G F-A-C C-E-G G-B-D C-E-G' },
+  { name: 'Fire akkorder til tusen låter', text: 'C, G, Am og F går igjen i utrolig mange poplåter. Prøv dem på akkordsporet etterpå!', notes: 'C-E-G G-B-D A-C-E F-A-C C-E-G G-B-D A-C-E F-A-C' },
+].map(l => ({
+  ...l,
+  steps: l.notes.split(' ').map(s => s.split('-').reduce((out, name) => {
+    let n = 60 + NOTE.indexOf(name);
+    while (out.length && n < out.at(-1)) n += 12;
+    return [...out, n];
+  }, [])),
+}));
+let lesson = 0, lessonPos = 0;
+function renderLesson() {
+  const l = LESSONS[lesson];
+  $('lessonText').textContent = l.text;
+  $('chips').replaceChildren(...l.steps.map((s, i) => {
+    const c = el('div', 'chip' + (i < lessonPos ? ' done' : i === lessonPos ? ' cur' : ''), nameNotes(s));
+    if (l.fingers) c.append(el('small', '', 'finger ' + ({ 60: 1, 62: 2, 64: 3, 65: 4, 67: 5 })[s[0]]));
+    else if (s.length > 1) c.append(el('small', '', s.map(n => NOTE[n % 12]).join(' ')));
+    return c;
+  }));
+  $('chips').children[lessonPos]?.scrollIntoView({ block: 'nearest' });
+  showTarget();
+}
+function showTarget() {
+  const t = view === 'laer' ? LESSONS[lesson].steps[lessonPos] || [] : [];
+  const exact = t.every(n => keyEls.has(n)), pcs = t.map(n => n % 12);
+  for (const [n, k] of keyEls) k.classList.toggle('target', sel > 0 && (exact ? t.includes(n) : pcs.includes(n % 12)));
+}
+// Alle oktaver godtas, så øvelsene virker også på små keyboard
+function lessonInput(n) {
+  const t = LESSONS[lesson].steps[lessonPos];
+  if (!t) return;
+  const want = t.map(x => x % 12), down = new Set([...held.values()].map(h => h.raw % 12));
+  if (!want.includes(n % 12)) { $('lessonMsg').textContent = `Det var ${NOTE[n % 12]}. Prøv ${want.map(p => NOTE[p]).join(' + ')}.`; return; }
+  if (!want.every(p => down.has(p))) { $('lessonMsg').textContent = 'Hold den, og legg til resten.'; return; }
+  lessonPos++;
+  const left = LESSONS[lesson].steps.length - lessonPos;
+  $('lessonMsg').textContent = left ? '' : 'Du klarte hele! Prøv en gang til litt raskere, eller velg neste øvelse.';
+  renderLesson();
+}
+const restartLesson = () => { lessonPos = 0; $('lessonMsg').textContent = ''; renderLesson(); };
+LESSONS.forEach((l, i) => $('lesson').append(new Option(l.name, i)));
+$('lesson').onchange = e => { lesson = +e.target.value; restartLesson(); };
+$('lessonRestart').onclick = restartLesson;
+
+function setView(v) {
+  if (v === view) return;
+  releaseAll();
+  view = document.body.dataset.view = v;
+  if (v === 'laer') { stopRecording(); if (sel === 0) sel = 3; kbLow = 60; restartLesson(); }
+  renderAll();
+}
+document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => setView(b.dataset.go); });
+
+/* ---------- Kontroller ---------- */
+function renderTransport() {
+  $('play').classList.toggle('playing', playing);
+  $('play').setAttribute('aria-label', playing ? 'Stopp' : 'Spill av');
+  $('rec').setAttribute('aria-pressed', recording);
+  if (!recording && /^(Gjør|Spill!)/.test($('status').textContent)) $('status').textContent = '';
+}
+$('play').onclick = () => playing ? stop() : start();
+$('rec').onclick = () => {
+  if (recording) return playing && nextStep <= 0 ? stop() : stopRecording();
+  if (view === 'laer') setView('spill');
+  startRecording();
+};
+function undo() {
+  if (!undoStack.length) return;
+  stopRecording();
+  if (!undoStack.length) return;
+  const keep = page;
+  loadSong(JSON.parse(undoStack.pop()));
+  page = keep; renderAll();
+}
+$('undo').onclick = undo;
+
+let bpmRepeat;
+const setBpm = b => { song.bpm = Math.max(50, Math.min(200, b)); if (playing) rebase(); else stepDur = 60 / song.bpm / 4; $('bpm').textContent = song.bpm; changed(); };
+for (const [id, d] of [['bpmDown', -1], ['bpmUp', 1]]) {
+  $(id).onclick = e => { if (e.detail === 0) setBpm(song.bpm + d); }; // tastatur
+  $(id).onpointerdown = () => { setBpm(song.bpm + d); clearTimeout(bpmRepeat); const go = () => { setBpm(song.bpm + d); bpmRepeat = setTimeout(go, 60); }; bpmRepeat = setTimeout(go, 400); };
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(t, () => clearTimeout(bpmRepeat));
+}
+
+NOTE.forEach((n, i) => $('key').append(new Option(n, i)));
+Object.entries(SCALES).forEach(([id, s]) => $('scale').append(new Option(s.name, id)));
+Object.entries(INSTRUMENTS).forEach(([id, p]) => $('inst').append(new Option(p.name, id)));
+$('noteLen').value = noteLen;
+
+function syncSetup() {
+  const tr = song.tracks[sel];
+  $('bpm').textContent = song.bpm;
+  $('bars').value = song.bars; $('key').value = song.key; $('scale').value = song.scale;
+  $('swing').value = song.swing; $('quant').checked = song.quant;
+  $('vol').value = tr.vol; $('tone').value = tr.tone;
+  $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord;
+  $('inst').hidden = $('lenWrap').hidden = sel === 0;
+  if (sel) $('inst').value = tr.inst;
+  $('undo').disabled = !undoStack.length;
+}
+$('bars').onchange = e => {
+  checkpoint();
+  const old = loopLen(), bars = +e.target.value, len = bars * 16;
+  for (const tr of song.tracks) {
+    const base = tr.notes.filter(n => n.t < Math.min(old, len));
+    tr.notes = [...base];
+    for (let off = old; off < len; off += old) tr.notes.push(...base.map(n => ({ t: n.t + off, d: n.d, n: n.n, v: n.v }))); // lengre loop: gjenta det som er der
+  }
+  song.bars = bars; changed(); renderAll();
+};
+$('key').onchange = e => { checkpoint(); song.key = +e.target.value; changed(); renderAll(); };
+$('scale').onchange = e => { checkpoint(); song.scale = e.target.value; changed(); renderAll(); };
+$('swing').oninput = e => { song.swing = +e.target.value; changed(); };
+$('quant').onchange = e => { song.quant = e.target.checked; changed(); paint(); };
+for (const p of ['vol', 'tone']) $(p).oninput = e => { song.tracks[sel][p] = +e.target.value; applyBuses(); changed(); };
+$('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); renderKeys(); };
+$('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
+$('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui); };
+$('inst').onchange = e => { releaseAll(); song.tracks[sel].inst = e.target.value; changed(); };
+$('noteLen').onchange = e => { noteLen = +e.target.value; };
+$('clear').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
+
+$('openSetup').onclick = () => { const o = $('setup').classList.toggle('open'); $('openSetup').setAttribute('aria-expanded', o); renderKeys(); };
+if (innerWidth >= 1000 && innerHeight >= 700) { $('setup').classList.add('open'); $('openSetup').setAttribute('aria-expanded', true); }
+$('openMidi').onclick = () => { renderMidi(); $('midiDlg').showModal(); };
+$('openSongs').onclick = () => { renderSongs(); $('songsDlg').showModal(); };
+function renderSongs() {
+  const songs = store.get('songs', {});
+  $('songList').replaceChildren(...Object.keys(songs).sort().map(name => {
+    const li = el('li'), open = el('button', '', name), del = el('button', '', 'Slett');
+    open.onclick = () => { stopRecording(); checkpoint(); loadSong(songs[name]); $('songName').value = name; $('songsDlg').close(); };
+    del.onclick = () => {
+      if (!del._sure) { del._sure = true; del.textContent = 'Sikker?'; return; }
+      const all = store.get('songs', {}); delete all[name]; store.set('songs', all); renderSongs();
+    };
+    li.append(open, del);
+    return li;
+  }));
+}
+$('saveForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('songName').value.trim();
+  if (!name) return;
+  store.set('songs', { ...store.get('songs', {}), [name]: JSON.parse(JSON.stringify(song, clean)) });
+  renderSongs();
+};
+Object.entries(EXAMPLES).forEach(([name, x]) => {
+  const b = el('button', '', name);
+  b.onclick = () => { stopRecording(); checkpoint(); loadSong(exampleSong(x)); $('songsDlg').close(); centerGrid(); };
+  $('examples').append(b);
+});
+
+function renderAll() {
+  document.documentElement.style.setProperty('--accent', TRACKS[sel].color);
+  $('status').textContent = '';
+  document.querySelectorAll('[data-go]').forEach(b => { b.classList.toggle('sel', b.dataset.go === view); b.setAttribute('aria-pressed', b.dataset.go === view); });
+  renderTracks(); syncSetup(); renderPages(); paint(); renderKeys();
+  lastHead = -1;
+}
+let resizeTimer;
+addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderPages(); paint(); renderKeys(); }, 80); });
+
+applyBuses(); renderAll(); renderMidi();
+// Har man sagt ja til MIDI før, kobles keyboardet til automatisk
+navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }, () => {});

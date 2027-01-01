@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#24211f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Beatlab</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><path fill='%23e2492f' d='M0 0h1v4H0z'/><path fill='%23ee8a2a' d='M1 0h1v4H1z'/><path fill='%23f2c53d' d='M2 0h1v4H2z'/><path fill='%23efe8d8' d='M3 0h1v4H3z'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="lag">
+
+<header class="top">
+  <h1>Beatlab</h1>
+  <div class="transport">
+    <button id="play" class="big" aria-label="Spill av"><span class="ico-play"></span></button>
+    <button id="rec" class="big" aria-label="Ta opp" aria-pressed="false"><span class="ico-rec"></span></button>
+    <button id="undo">Angre</button>
+  </div>
+  <div class="bpm" role="group" aria-label="Tempo">
+    <button id="bpmDown" aria-label="Saktere">−</button>
+    <output id="bpm">88</output>
+    <button id="bpmUp" aria-label="Raskere">+</button>
+  </div>
+  <div class="menus">
+    <button id="openSetup" aria-expanded="false" aria-controls="setup">Oppsett</button>
+    <button id="openSongs">Låter</button>
+    <button id="openMidi"><span id="midiDot" class="dot"></span>Keyboard</button>
+  </div>
+</header>
+
+<section id="setup" class="setup" aria-label="Oppsett">
+  <label>Lengde
+    <select id="bars"><option value="1">1 takt</option><option value="2">2 takter</option><option value="4">4 takter</option></select>
+  </label>
+  <label>Toneart <select id="key"></select></label>
+  <label>Skala <select id="scale"></select></label>
+  <label>Swing <input id="swing" type="range" min="0" max="0.5" step="0.02"></label>
+  <label>Volum på sporet <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+  <label>Klang på sporet <input id="tone" type="range" min="0" max="1" step="0.01"></label>
+  <label class="check"><input id="quant" type="checkbox"> Rett opp timing</label>
+  <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
+  <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
+</section>
+
+<nav id="tracks" class="tracks" aria-label="Spor"></nav>
+
+<main>
+  <section id="editor" class="editor" aria-label="Rutenett">
+    <div class="trackbar">
+      <select id="inst" aria-label="Instrument"></select>
+      <label id="lenWrap">Lengde
+        <select id="noteLen"><option value="1">1/16</option><option value="2">1/8</option><option value="4">1/4</option><option value="8">1/2</option><option value="16">Hel</option></select>
+      </label>
+      <div id="pages" class="pages" role="group" aria-label="Del av loopen"></div>
+      <button id="clear">Tøm spor</button>
+    </div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="learn" class="learn" aria-label="Lær">
+    <label>Øvelse <select id="lesson"></select></label>
+    <p id="lessonText"></p>
+    <div id="chips" class="chips"></div>
+    <p id="lessonMsg" class="msg" aria-live="polite"></p>
+    <button id="lessonRestart">Start på nytt</button>
+  </section>
+
+  <section class="surface" aria-label="Spill">
+    <div class="surfacebar">
+      <span id="status" class="status" aria-live="off"></span>
+      <label id="chordWrap" class="check"><input id="chordMode" type="checkbox"> Én tangent = akkord</label>
+      <div id="octaves">
+        <button id="octDown" aria-label="En oktav ned">−</button>
+        <span>Oktav</span>
+        <button id="octUp" aria-label="En oktav opp">+</button>
+      </div>
+    </div>
+    <div id="keys" class="keys"></div>
+  </section>
+</main>
+
+<nav class="views" aria-label="Visning">
+  <button data-go="lag">Lag beat</button>
+  <button data-go="spill">Spill</button>
+  <button data-go="laer">Lær</button>
+</nav>
+
+<dialog id="songsDlg" aria-labelledby="songsH">
+  <h2 id="songsH">Låter</h2>
+  <p>Det du lager, blir husket på denne enheten. Lagre med navn for å ha flere låter.</p>
+  <form id="saveForm" class="row">
+    <input id="songName" placeholder="Navn på låta" aria-label="Navn på låta" maxlength="40" required>
+    <button>Lagre</button>
+  </form>
+  <ul id="songList" class="list"></ul>
+  <h3>Start med en ferdig beat</h3>
+  <div id="examples" class="row wrap"></div>
+  <form method="dialog"><button class="close">Lukk</button></form>
+</dialog>
+
+<dialog id="midiDlg" aria-labelledby="midiH">
+  <h2 id="midiH">Keyboard</h2>
+  <p id="midiStatus"></p>
+  <button id="midiConnect">Koble til</button>
+  <h3>Trommepads</h3>
+  <p>Gir padsene feil lyd? Trykk på knappen, og slå på padsene i rekkefølgen som vises.</p>
+  <div class="row wrap"><button id="learnPads">Lær padsene</button><button id="resetMidi">Nullstill</button></div>
+  <h3>Knotter</h3>
+  <p>Velg hva en knott skal styre, og vri på den.</p>
+  <div class="row wrap"><button id="learnTone">Klang</button><button id="learnVol">Volum</button></div>
+  <p id="learnMsg" class="msg" aria-live="polite"></p>
+  <h3>Uten MIDI-keyboard</h3>
+  <p>På PC kan du spille med bokstavene A–K (svarte tangenter: W E T Y U) og tallene 1–8 for trommer. Mellomrom starter og stopper, R tar opp.</p>
+  <form method="dialog"><button class="close">Lukk</button></form>
+</dialog>
+
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
