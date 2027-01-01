@@ -157,3 +157,22 @@ test('Pizzicato har et mykt lag som henger igjen, men som ikke hoper seg opp', a
   assert.ok(r.end < -80, 'og det skal dø ut');
   assert.ok(Math.abs(r.last - r.second) < 2, 'gjentatte toner skal ikke bli sterkere og sterkere');
 });
+
+test('DX-piano klinger lysere når man slår hardere, og anslaget dør ut før kroppen', async t => {
+  const page = await open(t);
+  const r = await page.evaluate(async () => {
+    // Styrken på glassklangen (rundt 14 ganger tonen) i forhold til selve tonen
+    const play = async vel => {
+      const ctx = new OfflineAudioContext(1, 96000, 48000), e = new Engine(4, ctx), f = 261.63;
+      e.setBus(3, .7, 1, true); e.note(3, 'dx', 60, vel, 0, 1.8, false);
+      const d = (await ctx.startRendering()).getChannelData(0);
+      const level = (mult, from) => { let best = 0; for (const k of mult) { let re = 0, im = 0; for (let i = 0; i < 4800; i++) { const w = 2 * Math.PI * f * k / 48000, x = d[from + i] * (.5 - .5 * Math.cos(2 * Math.PI * i / 4800)); re += x * Math.cos(w * i); im += x * Math.sin(w * i); } best = Math.max(best, Math.hypot(re, im)); } return 20 * Math.log10(best); };
+      return from => level([13, 15], from) - level([1], from);
+    };
+    const hard = await play(1), soft = await play(.3);
+    return { hard: hard(0), soft: soft(0), late: hard(57600) };
+  });
+  t.diagnostic(JSON.stringify(r));
+  assert.ok(r.hard > r.soft + 5, 'hardt anslag skal gi mer glassklang');
+  assert.ok(r.hard > -25 && r.late < r.hard - 12, 'glassklangen skal høres i anslaget og så dø ut');
+});

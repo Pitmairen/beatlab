@@ -5,7 +5,7 @@ når `index.html` åpnes direkte fra disk.
 
 ## Instrumenter
 `grand`, `guitar`, `rockgtr`, `strings`, `brass`, `choir`, `ebass`,
-`rhodes`, `slap`, `sax`, `marimba`, `orchhit`
+`rhodes`, `slap`, `sax`, `marimba`, `orchhit`, `shaku`
 
 Fra lydfonten **FluidR3 GM** av Frank Wen, i mp3-utgaven fra
 [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts),

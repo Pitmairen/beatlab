@@ -11,6 +11,8 @@ const DRUMS_SHORT = ['Bass', 'Skarp', 'Klapp', 'Hi-hat', 'Åpen', 'Tam', 'Kant',
 // cut: filterets startfrekvens som multiplum av tonen, env: hvor mye filteret åpner seg i anslaget.
 const INSTRUMENTS = {
   piano: { name: 'El-piano', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 3, .15]], fm: { ratio: 1, index: 1.6, decay: .5 }, a: .003, d: 1.6, s: .12, r: .25, gain: .34, cut: 14, env: 0 },
+  // To FM-par som på Yamaha DX7: det ene gir kroppen, det andre det glassaktige anslaget. Hardere anslag gir mer klang
+  dx: { name: 'DX-piano', group: 'Klokker og tangenter', osc: [['sine', 1, -3, .8], ['sine', 1, 3, .55]], fm: [{ osc: 0, ratio: 1, index: 1.3, decay: 1.4 }, { osc: 1, ratio: 14, index: 9, decay: .5, rest: .2 }], a: .002, d: 2.4, s: .06, r: .3, gain: .27, cut: 40, env: 0 },
   pad: { name: 'Pad', group: 'Myke', osc: [['sawtooth', 1, -9, .5], ['sawtooth', 1, 9, .5], ['triangle', .5, 0, .4]], a: .18, d: .6, s: .8, r: .7, gain: .17, cut: 4, env: 1 },
   organ: { name: 'Orgel', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 0, .6], ['sine', 3, 0, .35], ['sine', .5, 0, .5]], a: .008, d: .1, s: .95, r: .07, gain: .15, cut: 20, env: 0 },
   pluck: { name: 'Pluck', group: 'Lead', osc: [['sawtooth', 1, 0, .6], ['square', 1, 6, .4]], a: .002, d: .35, s: .02, r: .15, gain: .26, cut: 2, env: 8 },
@@ -47,6 +49,7 @@ const INSTRUMENTS = {
   rhodes: { name: 'Rhodes', sampled: true, fallback: 'piano', a: .002, r: .25, gain: .25 },
   slap: { name: 'Slapbass', sampled: true, fallback: 'bass', a: .002, r: .08, gain: 1 },
   sax: { name: 'Saksofon', sampled: true, fallback: 'lead', a: .01, r: .15, gain: .32 },
+  shaku: { name: 'Shakuhachi', sampled: true, fallback: 'flute', a: .01, r: .25, gain: .34 },
   marimba: { name: 'Marimba', sampled: true, fallback: 'kalimba', a: .002, r: .4, gain: .45 },
   orchhit: { name: 'Orkesterstøt', sampled: true, fallback: 'stab', a: .002, r: .3, gain: .45 },
 };
@@ -220,12 +223,14 @@ class Engine {
       o.start(t);
       return o;
     });
-    if (p.fm) {
+    // fm: én eller flere modulatorer. osc er nummeret på svingeren som moduleres
+    for (const { osc = 0, ratio, index, decay, rest = .12 } of [p.fm || []].flat()) {
+      if (f * ratio > c.sampleRate * .45) continue; // over det som kan gjengis
       const m = c.createOscillator(), mg = c.createGain();
-      m.frequency.value = f * p.fm.ratio;
-      mg.gain.setValueAtTime(f * p.fm.index * vel, t);
-      mg.gain.setTargetAtTime(f * .12, t, p.fm.decay / 3);
-      m.connect(mg).connect(oscs[0].frequency);
+      m.frequency.value = f * ratio;
+      mg.gain.setValueAtTime(f * index * vel, t);
+      mg.gain.setTargetAtTime(f * rest, t, decay / 3);
+      m.connect(mg).connect(oscs[osc].frequency);
       m.start(t);
       oscs.push(m);
     }
