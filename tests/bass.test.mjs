@@ -70,7 +70,7 @@ test('akkordene i demolåtene blir lest riktig', async t => {
   const page = await open(t);
   const read = await page.evaluate(() => {
     const names = () => readChords().halves.map(c => NOTE[c.root] + (c.minor ? 'm' : '')).join(' '), out = {};
-    for (const [name, part] of [['Pop'], ['Dansefot', 'Vers'], ['Dansefot', 'Refreng'], ['8-bit-eventyr', 'Brett 1'], ['Ekkorom', 'Refreng']]) {
+    for (const [name, part] of [['Pop'], ['Dansefot', 'Vers'], ['Dansefot', 'Refreng'], ['8-bit-eventyr', 'Brett 1'], ['Ekkorom', 'Refreng'], ['Neonlys', 'Refreng']]) {
       openSong(exampleSong(EXAMPLES[name]));
       if (part) goPart(song.parts.findIndex(p => p.name === part));
       out[name + (part ? ' ' + part : '')] = names();
@@ -79,6 +79,6 @@ test('akkordene i demolåtene blir lest riktig', async t => {
   });
   assert.deepEqual(read, {
     Pop: 'Am Am F F C C G G', 'Dansefot Vers': 'Am Am F F C C G G', 'Dansefot Refreng': 'F F G G Am Am C C',
-    '8-bit-eventyr Brett 1': 'C C G G Am Am F F', 'Ekkorom Refreng': 'Am Am F F C C G G',
+    '8-bit-eventyr Brett 1': 'C C G G Am Am F F', 'Ekkorom Refreng': 'Am Am F F C C G G', 'Neonlys Refreng': 'F F G G Em Em Am Am',
   });
 });
