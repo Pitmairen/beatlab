@@ -17,6 +17,7 @@ Sett `VIS=1` for å se nettleseren mens testene går.
 | `later` | Lagring, ferdige beater, delte lenker, backup |
 | `skjerm` | At alt får plass, meny, faner og runde hjørner |
 | `akkorder` | Akkordrekker i alle tonearter |
+| `deler` | Låtdeler: bytte, rekkefølge, opptak, deling og lydfil |
 | `uten-nett` | Service worker |
 
 Testene hører ikke etter om noe låter bra, og de erstatter ikke en ekte telefon eller et ekte keyboard.

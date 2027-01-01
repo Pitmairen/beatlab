@@ -58,9 +58,15 @@
   <label class="check"><input id="quant" type="checkbox"> Rett opp timing</label>
   <label class="check"><input id="lock" type="checkbox"> Bare toner som passer</label>
   <label class="check"><input id="click" type="checkbox"> Metronom ved opptak</label>
+  <label class="check"><input id="partsOn" type="checkbox"> Låtdeler (vers og refreng)</label>
   <button id="closeSetup" class="slim">Ferdig</button>
 </section>
 
+<div id="partbar" class="partbar" role="group" aria-label="Låtdeler" hidden>
+  <div id="parts" class="parts"></div>
+  <button id="editParts" aria-label="Endre låtdeler" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></button>
+  <button id="playAll" aria-pressed="false">Alle deler</button>
+</div>
 <nav id="tracks" class="tracks" aria-label="Spor"></nav>
 
 <main>
@@ -113,6 +119,17 @@
   <div id="instGroups"></div>
 </dialog>
 
+<dialog id="partsDlg" aria-labelledby="partsH">
+  <form method="dialog" class="dlgtop"><h2 id="partsH">Låtdeler</h2><button>Ferdig</button></form>
+  <p>Hver del har sine egne toner og sin egen lengde. Lyder, tempo og toneart er felles. Start gjerne med en kopi, og endre litt på den.</p>
+  <ul id="partList" class="list"></ul>
+  <div class="row wrap"><button id="copyPart"></button><button id="newPart">Ny tom del</button></div>
+  <h3>Rekkefølge</h3>
+  <p>Slik spilles låta når «Alle deler» er på. Samme del kan være med flere ganger.</p>
+  <ol id="orderList" class="list"></ol>
+  <div id="orderAdd" class="row wrap"></div>
+</dialog>
+
 <dialog id="progDlg" aria-labelledby="progH">
   <form method="dialog" class="dlgtop"><h2 id="progH">Akkordrekker</h2><button>Ferdig</button></form>
   <p>Fire akkorder som passer sammen i <strong id="progKey"></strong>, én per takt. Trykk for å høre, og en gang til for å stoppe. Rekken erstatter det som ligger i akkordsporet, men du kan angre.</p>
@@ -132,7 +149,7 @@
   </form>
   <ul id="songList" class="list"></ul>
   <h3>Del låta du har åpen</h3>
-  <p>En lenke åpner låta i Beatlab, så andre kan jobbe videre på den. Lydfilen er på omtrent et halvt minutt og kan spilles overalt.</p>
+  <p>En lenke åpner låta i Beatlab, så andre kan jobbe videre på den. Lydfilen kan spilles overalt. Den er på omtrent et halvt minutt, eller hele låta hvis du bruker låtdeler.</p>
   <div class="row wrap"><button id="shareLink"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>Del lenke</button><button id="saveAudio"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Lagre lydfil</button></div>
   <p id="shareMsg" class="msg" aria-live="polite"></p>
   <h3>Start med en ferdig beat</h3>

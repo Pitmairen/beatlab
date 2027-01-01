@@ -101,9 +101,9 @@ function exampleSong(x) {
 
 let song = store.get('song', null) || exampleSong(EXAMPLES['Hip-hop']);
 let sel = 0, page = 0, view = 'lag', kbLow = 60, noteLen = 2;
-let ui = { keys: false, lock: false, chord: true, click: true, ...store.get('ui', {}) };
+let ui = { keys: false, lock: false, chord: true, click: true, parts: false, ...store.get('ui', {}) };
 const loopLen = () => song.bars * 16;
-const startStep = n => mod(song.quant ? Math.round(n.t) : Math.floor(n.t), loopLen());
+const startStep = (n, len = loopLen()) => mod(song.quant ? Math.round(n.t) : Math.floor(n.t), len);
 
 const clean = (k, v) => k[0] === '_' ? undefined : v;
 const undoStack = [];
@@ -125,10 +125,36 @@ function loadSounds() {
   for (const tr of song.tracks) engine.load(tr.inst).catch(() => { $('status').textContent = 'Fikk ikke lastet lyden. Bruker en synthlyd i stedet.'; });
 }
 function loadSong(s) {
-  song = s; page = 0; loadSounds();
+  song = s; page = 0; loadSounds(); ensureParts();
   TRACKS.forEach((_, i) => engine.silence(i));
   if (playing) rebase();
   applyBuses(); changed(); renderAll();
+  if ($('partsDlg').open) { if (ui.parts) renderPartsDlg(); else $('partsDlg').close(); }
+}
+
+/* ---------- Låtdeler ---------- */
+// Valgfritt (ui.parts). Delen man jobber med, ligger alltid i song.tracks og song.bars, så resten av appen ikke trenger
+// å vite om deler. De andre ligger i song.parts som { name, bars, notes: [4 spor] }. song.order er rekkefølgen de spilles i.
+const PART_NAMES = ['Vers', 'Refreng', 'Bro', 'Intro', 'Outro', 'Solo'], MAX_PARTS = 6, MAX_ORDER = 16;
+let playAll = false;
+function ensureParts() {
+  if (ui.parts && !song.parts) { song.parts = [{ name: PART_NAMES[0] }]; song.part = 0; song.order = [0]; }
+}
+function movePart(s, p) {
+  const from = s.parts[s.part], to = s.parts[p];
+  if (from === to) return;
+  from.bars = s.bars; from.notes = s.tracks.map(tr => tr.notes.map(({ t, d, n, v }) => ({ t, d, n, v })));
+  s.bars = to.bars; s.tracks.forEach((tr, i) => { tr.notes = to.notes[i]; });
+  delete to.bars; delete to.notes;
+  s.part = p;
+}
+const partLen = p => (p === song.part ? song.bars : song.parts[p].bars) * 16;
+const partNotes = (p, i) => !song.parts || p === song.part ? song.tracks[i].notes : song.parts[p].notes[i];
+// Hvilken del steg k hører til, og hvor i delen det er
+function place(k, all = playAll) {
+  if (!all) return { part: song.part ?? 0, s: mod(k, loopLen()), len: loopLen() };
+  let s = mod(k, song.order.reduce((sum, p) => sum + partLen(p), 0));
+  for (const part of song.order) { const len = partLen(part); if (s < len) return { part, s, len }; s -= len; }
 }
 
 /* ---------- Avspilling ---------- */
@@ -153,9 +179,10 @@ function stop() {
   stopRecording();
   playing = false;
   TRACKS.forEach((_, i) => engine.silence(i));
-  renderTransport(); showPlayhead(-1);
+  renderTransport(); showPlayhead(-1); showPart(-1);
 }
 function startRecording() {
+  setPlayAll(false); // opptak går alltid på den delen man ser
   checkpoint();
   recording = true; recordingEmpty = true;
   if (!playing) start(true);
@@ -179,15 +206,15 @@ function tick() {
 setInterval(tick, 25);
 
 function playStep(k) {
-  const t = timeOf(k), s = mod(k, loopLen());
+  const t = timeOf(k);
   if (k % 4 === 0 && (k < 0 || (recording && ui.click))) engine.click(t, k % 16 === 0);
-  if (k >= 0) scheduleStep(engine, k, t, s);
+  if (k >= 0) scheduleStep(engine, k, t, place(k));
 }
-function scheduleStep(engine, k, t, s, exporting) {
+function scheduleStep(engine, k, t, { part, s, len }, exporting) {
   song.tracks.forEach((tr, i) => {
     if (tr.mute) return;
-    for (const n of tr.notes) {
-      if (startStep(n) !== s || n._open || (k <= n._skip && !exporting)) continue;
+    for (const n of partNotes(part, i)) {
+      if (startStep(n, len) !== s || n._open || (k <= n._skip && !exporting)) continue;
       const late = song.quant ? (s % 2 ? song.swing * stepDur : 0) : (n.t - Math.floor(n.t)) * stepDur;
       if (i === 0) engine.drum(n.n, n.v, t + late);
       else engine.note(i, tr.inst, n.n, n.v, t + late, Math.max(.05, n.d * stepDur * .96), false);
@@ -515,7 +542,9 @@ function showPlayhead(step) {
     if (count) $('rec').dataset.count = count; else delete $('rec').dataset.count;
     if (pos < 0 && recording) $('status').textContent = 'Gjør deg klar … ' + Math.min(4, Math.ceil(-pos / 4));
     else if (/^Gjør/.test($('status').textContent)) $('status').textContent = 'Spill!';
-    showPlayhead(pos < 0 ? -1 : Math.floor(mod(pos, loopLen())));
+    const at = place(Math.floor(pos));
+    showPlayhead(pos < 0 || at.part !== (song.part ?? 0) ? -1 : at.s);
+    showPart(pos < 0 ? -1 : at.part);
   }
   requestAnimationFrame(frame);
 })();
@@ -801,7 +830,7 @@ function syncSetup() {
   $('bars').value = song.bars; $('key').value = song.key; $('scale').value = song.scale;
   $('swing').value = song.swing; $('quant').checked = song.quant;
   $('vol').value = tr.vol; $('tone').value = tr.tone;
-  $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord;
+  $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord; $('partsOn').checked = ui.parts;
   $('lenWrap').hidden = sel === 0;
   renderInstruments();
   $('undo').disabled = !undoStack.length;
@@ -849,7 +878,7 @@ function renderSongs() {
   const songs = store.get('songs', {});
   $('songList').replaceChildren(...Object.keys(songs).sort().map(name => {
     const li = el('li'), open = el('button', '', name), del = el('button', '', 'Slett');
-    open.onclick = () => { stopRecording(); checkpoint(); loadSong(songs[name]); $('songName').value = name; $('songsDlg').close(); };
+    open.onclick = () => { stopRecording(); checkpoint(); openSong(songs[name]); $('songName').value = name; $('songsDlg').close(); };
     del.onclick = () => {
       if (!del._sure) { del._sure = true; del.textContent = 'Sikker?'; return; }
       const all = store.get('songs', {}); delete all[name]; store.set('songs', all); renderSongs();
@@ -871,7 +900,7 @@ async function chooseExample(name, x) {
   if (example === name && playing) return stop();
   if (playing) stop();
   if (!browsing) { checkpoint(); browsing = true; }
-  example = name;
+  example = name; setPlayAll(false);
   loadSong(exampleSong(x)); centerGrid();
   if (!x.drums) return $('songsDlg').close();
   markExample();
@@ -892,6 +921,114 @@ Object.entries(EXAMPLES).forEach(([name, x]) => {
   b.onclick = () => chooseExample(name, x);
   $('examples').append(b);
 });
+
+/* ---------- Låtdeler: knapperad og panel ---------- */
+function setPlayAll(on) {
+  if (on === playAll) return;
+  const was = playing;
+  if (was) stop();
+  playAll = on;
+  if (was) start();
+  renderParts();
+}
+// Låter med flere deler slår på låtdeler selv, ellers ville man bare fått høre én av dem
+function openSong(s) {
+  setPlayAll(false);
+  if (s.parts?.length > 1 && !ui.parts) { ui.parts = true; store.set('ui', ui); }
+  loadSong(s);
+}
+function goPart(p) {
+  if (p === song.part) return;
+  stopRecording(); releaseAll();
+  movePart(song, p);
+  page = 0;
+  if (playing && !playAll) { // ny del begynner på sin første takt, men midt i takten hvis det er der vi er
+    const t = timeOf(nextStep);
+    nextStep = mod(nextStep, 16); origin = t - nextStep * stepDur;
+  }
+  changed(); renderAll(); centerGrid();
+}
+let lastPart = -1;
+function showPart(p) {
+  if (p === lastPart) return;
+  lastPart = p;
+  [...$('parts').children].forEach((b, i) => b.classList.toggle('now', playAll && i === p));
+}
+function renderParts() {
+  $('partbar').hidden = !ui.parts;
+  lastPart = -1;
+  if (!ui.parts) return;
+  $('parts').replaceChildren(...song.parts.map((x, i) => {
+    const b = el('button', i === song.part ? 'sel' : '', x.name);
+    b.setAttribute('aria-pressed', i === song.part);
+    b.onclick = () => goPart(i);
+    return b;
+  }));
+  $('playAll').setAttribute('aria-pressed', playAll);
+  const box = $('parts'), cur = box.children[song.part];
+  box.scrollLeft = cur.offsetLeft - box.offsetLeft - 20;
+}
+function iconButton(text, label, onclick, disabled) {
+  const b = el('button', 'mini', text);
+  b.setAttribute('aria-label', label); b.onclick = onclick; b.disabled = !!disabled;
+  return b;
+}
+function editParts(fn) { stopRecording(); checkpoint(); fn(); changed(); renderAll(); renderPartsDlg(); }
+function renderPartsDlg() {
+  const { parts, order } = song, full = parts.length >= MAX_PARTS;
+  $('partList').replaceChildren(...parts.map((x, i) => {
+    const li = el('li'), name = el('input');
+    name.value = x.name; name.maxLength = 14; name.setAttribute('aria-label', 'Navn på del ' + (i + 1));
+    // Navnet oppdateres mens man skriver. Tegnes lista på nytt når feltet forlates, mister man trykket på neste knapp
+    let fresh = true;
+    name.onblur = () => { fresh = true; };
+    name.oninput = () => {
+      if (fresh) { checkpoint(); fresh = false; }
+      x.name = name.value.trim() || PART_NAMES[i]; changed(); renderParts(); renderOrder();
+    };
+    li.append(name, iconButton('Slett', 'Slett ' + x.name, () => editParts(() => removePart(i)), parts.length === 1));
+    return li;
+  }));
+  renderOrder();
+  $('copyPart').disabled = $('newPart').disabled = full;
+}
+function renderOrder() {
+  const { parts, order } = song;
+  $('copyPart').textContent = `Kopier «${parts[song.part].name}»`;
+  $('orderList').replaceChildren(...order.map((p, i) => {
+    const li = el('li'), swap = j => () => editParts(() => { [order[i], order[j]] = [order[j], order[i]]; });
+    li.append(el('span', '', `${i + 1}. ${parts[p].name}`),
+      iconButton('↑', `Flytt ${parts[p].name} opp`, swap(i - 1), i === 0), iconButton('↓', `Flytt ${parts[p].name} ned`, swap(i + 1), i === order.length - 1),
+      iconButton('✕', `Ta ut ${parts[p].name}`, () => editParts(() => order.splice(i, 1)), order.length === 1));
+    return li;
+  }));
+  $('orderAdd').replaceChildren(...parts.map((x, i) => iconButton('+ ' + x.name, `Legg til ${x.name}`, () => editParts(() => order.push(i)), order.length >= MAX_ORDER)));
+}
+function addPart(copy) {
+  editParts(() => {
+    const name = PART_NAMES.find(n => !song.parts.some(x => x.name === n)) || 'Del ' + (song.parts.length + 1);
+    song.parts.push({ name, bars: song.bars, notes: song.tracks.map(tr => copy ? tr.notes.map(({ t, d, n, v }) => ({ t, d, n, v })) : []) });
+    if (song.order.length < MAX_ORDER) song.order.push(song.parts.length - 1);
+    goPart(song.parts.length - 1);
+  });
+}
+function removePart(i) {
+  if (i === song.part) goPart(i ? i - 1 : 1);
+  song.parts.splice(i, 1);
+  if (song.part > i) song.part--;
+  song.order = song.order.filter(p => p !== i).map(p => p > i ? p - 1 : p);
+  if (!song.order.length) song.order = [song.part];
+}
+$('copyPart').onclick = () => addPart(true);
+$('newPart').onclick = () => addPart(false);
+$('editParts').onclick = () => { renderPartsDlg(); $('partsDlg').showModal(); };
+$('playAll').onclick = () => setPlayAll(!playAll);
+$('partsOn').onchange = e => {
+  setPlayAll(false);
+  ui.parts = e.target.checked; store.set('ui', ui);
+  ensureParts(); changed(); renderAll();
+  if (!ui.parts && song.parts.length > 1) toast(`Nå spilles bare «${song.parts[song.part].name}». De andre delene er tatt vare på, og kommer tilbake når du slår på låtdeler igjen.`);
+};
 
 /* ---------- Akkordrekker ---------- */
 // Trinn i skalaen, én akkord per takt: 0 er grunnakkorden
@@ -920,7 +1057,7 @@ function voiceChords(degrees) {
   });
 }
 function applyProgression(i) {
-  stopRecording();
+  stopRecording(); setPlayAll(false);
   if (!progBrowsing) { checkpoint(); progBrowsing = true; } // angre går tilbake til før man begynte å prøve
   progression = i;
   setBars(4);
@@ -1019,14 +1156,28 @@ function sanitizeSong(x) {
   s.key = Math.round(num(x.key, 0, 11, 0));
   if (typeof x.scale === 'string' && Object.hasOwn(SCALES, x.scale)) s.scale = x.scale;
   s.quant = x.quant !== false;
+  const notes = (list, i, len) => (Array.isArray(list) ? list : []).slice(0, 2000)
+    .filter(n => n && [n.t, n.d, n.n, n.v].every(Number.isFinite) && n.t >= 0 && n.t < len && n.n >= 0 && n.n <= (i ? 127 : 7))
+    .map(n => ({ t: n.t, d: num(n.d, .1, len, 1), n: Math.round(n.n), v: num(n.v, 0, 1, .8) }));
   s.tracks.forEach((tr, i) => {
-    const from = x.tracks[i] || {}, len = s.bars * 16;
+    const from = x.tracks[i] || {};
     if (typeof from.inst === 'string' && Object.hasOwn(i ? INSTRUMENTS : KITS, from.inst)) tr.inst = from.inst;
     tr.vol = num(from.vol, 0, 1, tr.vol); tr.tone = num(from.tone, 0, 1, 1); tr.mute = from.mute === true;
-    tr.notes = (Array.isArray(from.notes) ? from.notes : []).slice(0, 2000)
-      .filter(n => n && [n.t, n.d, n.n, n.v].every(Number.isFinite) && n.t >= 0 && n.t < len && n.n >= 0 && n.n <= (i ? 127 : 7))
-      .map(n => ({ t: n.t, d: num(n.d, .1, len, 1), n: Math.round(n.n), v: num(n.v, 0, 1, .8) }));
+    tr.notes = notes(from.notes, i, s.bars * 16);
   });
+  if (Array.isArray(x.parts) && x.parts.length > 1) {
+    const list = x.parts.slice(0, MAX_PARTS), valid = p => Number.isInteger(p) && p >= 0 && p < list.length;
+    s.part = valid(x.part) ? x.part : 0;
+    s.parts = list.map((from, p) => {
+      const part = { name: typeof from?.name === 'string' && from.name.trim().slice(0, 14) || 'Del ' + (p + 1) };
+      if (p === s.part) return part;
+      part.bars = [1, 2, 4].includes(from?.bars) ? from.bars : 2;
+      part.notes = s.tracks.map((_, i) => notes(from?.notes?.[i], i, part.bars * 16));
+      return part;
+    });
+    s.order = (Array.isArray(x.order) ? x.order : []).filter(valid).slice(0, MAX_ORDER);
+    if (!s.order.length) s.order = list.map((_, p) => p);
+  }
   return { song: s, name: typeof x.name === 'string' ? x.name.slice(0, 40) : '' };
 }
 async function openSharedLink() {
@@ -1036,7 +1187,7 @@ async function openSharedLink() {
   try {
     const shared = await decodeSong(code);
     if (playing) stop();
-    checkpoint(); loadSong(shared.song); centerGrid();
+    checkpoint(); openSong(shared.song); centerGrid();
     $('songName').value = shared.name;
     toast(`Åpnet ${shared.name ? '«' + shared.name + '»' : 'en delt låt'}. Trykk angre for å få tilbake din egen.`);
   } catch { toast('Lenken er ødelagt eller ufullstendig, så låta kunne ikke åpnes.'); }
@@ -1048,9 +1199,10 @@ function toast(text, ms = 7000) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
 }
 const touch = matchMedia('(pointer: coarse)');
-const isEmpty = () => song.tracks.every(t => t.mute || !t.notes.length);
+const isEmpty = (parts = wholeSong() ? song.order : [song.part]) => song.tracks.every((t, i) => t.mute || parts.every(p => !partNotes(p, i).length));
+const wholeSong = () => ui.parts && song.order.length > 1;
 $('shareLink').onclick = async () => {
-  if (isEmpty()) { $('shareMsg').textContent = 'Låta er tom. Lag noe først!'; return; }
+  if (isEmpty(song.parts?.map((_, p) => p))) { $('shareMsg').textContent = 'Låta er tom. Lag noe først!'; return; }
   const name = $('songName').value.trim();
   const base = location.protocol.startsWith('http') ? location.origin + location.pathname : 'https://pitmairen.github.io/beatlab/';
   const url = base + '#b=' + await encodeSong(name);
@@ -1061,16 +1213,17 @@ $('shareLink').onclick = async () => {
   catch { prompt('Kopier lenken:', url); }
 };
 
-// Spiller loopen nok ganger til omtrent et halvt minutt, pluss litt utklinging
+// Hele rekkefølgen én gang, eller loopen nok ganger til omtrent et halvt minutt. Pluss litt utklinging
 async function renderWav() {
   await Promise.all(song.tracks.map(t => engine.load(t.inst).catch(() => {})));
-  const sd = 60 / song.bpm / 4, len = loopLen(), steps = len * Math.max(1, Math.round(30 / (len * sd)));
+  const sd = 60 / song.bpm / 4, len = loopLen(), all = wholeSong();
+  const steps = all ? song.order.reduce((sum, p) => sum + partLen(p), 0) : len * Math.max(1, Math.round(30 / (len * sd)));
   const rate = engine.ctx.sampleRate;
   const ctx = new OfflineAudioContext(2, Math.ceil((steps * sd + 2) * rate), rate);
   const off = new Engine(TRACKS.length, ctx);
   off.samples = engine.samples; off.kit = song.tracks[0].inst;
   song.tracks.forEach((t, i) => off.setBus(i, t.vol, t.tone, true));
-  for (let k = 0; k < steps; k++) scheduleStep(off, k, k * sd, k % len, true);
+  for (let k = 0; k < steps; k++) scheduleStep(off, k, k * sd, place(k, all), true);
   return wavBlob(await ctx.startRendering());
 }
 function wavBlob(buffer) {
@@ -1110,7 +1263,9 @@ $('saveAudio').onclick = async () => {
 };
 
 /* ---------- Backup ---------- */
-const sameSong = (a, b) => JSON.stringify(sanitizeSong(a).song) === JSON.stringify(sanitizeSong(b).song);
+// Hvilken del man hadde åpen, regnes ikke som en forskjell
+const normalSong = x => { const s = sanitizeSong(x).song; if (s.parts) movePart(s, 0); return JSON.stringify(s); };
+const sameSong = (a, b) => normalSong(a) === normalSong(b);
 // Første ledige navn: «Låt», «Låt (2)», «Låt (3)» ...
 function freeName(songs, name) {
   let free = name;
@@ -1122,7 +1277,7 @@ $('backup').onclick = () => {
   const songs = new Map(Object.entries(store.get('songs', {})));
   // Ta også med det man holder på med, hvis det ikke er lagret
   const open = JSON.parse(JSON.stringify(song, clean));
-  if (song.tracks.some(t => t.notes.length) && ![...songs.values()].some(s => sameSong(s, open)))
+  if (!isEmpty(song.parts?.map((_, p) => p)) && ![...songs.values()].some(s => sameSong(s, open)))
     songs.set(freeName(songs, $('songName').value.trim() || 'Ikke lagret'), open);
   if (!songs.size) { $('backupMsg').textContent = 'Du har ingen låter å ta backup av ennå.'; return; }
   const now = new Date(), date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(x => String(x).padStart(2, '0')).join('-');
@@ -1163,12 +1318,12 @@ function renderAll() {
   // Samme instrumentvelger brukes i alle visninger
   const bar = document.querySelector(view === 'lag' ? '.trackbar' : '.surfacebar');
   if ($('inst').parentNode !== bar) bar.prepend($('inst'));
-  renderTracks(); syncSetup(); renderPages(); paint(); renderKeys();
+  renderParts(); renderTracks(); syncSetup(); renderPages(); paint(); renderKeys();
   lastHead = -1;
 }
 let resizeTimer;
 addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderPages(); paint(); renderKeys(); }, 80); });
 
-applyBuses(); renderAll(); renderMidi(); loadSounds(); openSharedLink();
+ensureParts(); applyBuses(); renderAll(); renderMidi(); loadSounds(); openSharedLink();
 // Har man sagt ja til MIDI før, kobles keyboardet til automatisk
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }, () => {});

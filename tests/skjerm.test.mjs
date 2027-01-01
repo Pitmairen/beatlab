@@ -11,7 +11,7 @@ const problems = (page, corner) => page.evaluate(corner => {
   const bad = [], W = innerWidth, H = innerHeight, name = e => e.id || e.textContent.trim() || e.className;
   if (document.documentElement.scrollWidth > W || document.body.scrollHeight > H) bad.push('siden kan rulles');
   for (const e of document.querySelectorAll('button:not(.cell), select, .key, .pad')) {
-    if (!e.checkVisibility() || e.closest('.learn, .setup')) continue; // disse ruller for seg selv
+    if (!e.checkVisibility() || e.closest('.learn, .setup, .parts')) continue; // disse ruller for seg selv
     const r = e.getBoundingClientRect(), css = getComputedStyle(e);
     if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) bad.push(name(e) + ' er utenfor');
     if (e.matches('button, .pad') && css.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 1) bad.push(name(e) + ' har for liten plass');
@@ -34,6 +34,12 @@ for (const size of SIZES) test(`alt får plass på ${size.join('x')}`, async t =
   await show(page, 'lag');
   await page.evaluate(() => { setBars(4); ui.keys = true; renderAll(); });
   assert.deepEqual(await problems(page), [], '4 takter og tangenter');
+  await page.evaluate(() => { ui.keys = false; ui.parts = true; ensureParts(); addPart(true); addPart(true); });
+  for (const view of ['lag', 'spill']) { await show(page, view); assert.deepEqual(await problems(page), [], `${view} med låtdeler`); }
+  await show(page, 'lag'); await check(page, () => $('grid').clientHeight >= 100);
+  await page.evaluate(() => { $('editParts').click(); });
+  await check(page, () => { const d = $('partsDlg').getBoundingClientRect(); return [...document.querySelectorAll('#partsDlg button, #partsDlg input')].every(e => e.getBoundingClientRect().right <= d.right - 10 && e.getBoundingClientRect().left >= d.left); });
+  await page.evaluate(() => $('partsDlg').close());
   if (size[0] >= 1000) return;
   await page.evaluate(() => $('full').click()); await page.waitForFunction(() => root.classList.contains('edge'));
   for (const view of ['lag', 'spill', 'laer']) { await show(page, view); assert.deepEqual(await problems(page, 40), [], `${view} i fullskjerm`); }

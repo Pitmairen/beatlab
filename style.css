@@ -67,6 +67,17 @@ h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; }
 .setup.open { display: flex; }
 .setup label { display: flex; align-items: center; gap: 7px; }
 
+/* Låtdeler */
+.partbar { display: flex; gap: 6px; padding: 4px 12px 0; }
+.partbar button { flex: none; }
+.parts { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.parts .sel { background: var(--text); color: var(--case); font-weight: 700; }
+.parts .now { box-shadow: inset 0 -4px var(--b1); }
+#editParts { width: 42px; padding: 0; }
+#editParts .ic { margin: 0; }
+#playAll[aria-pressed=true] { background: var(--b3); color: #1d1a18; font-weight: 700; }
+body[data-view=laer] .partbar { display: none; }
+
 /* Spor */
 .tracks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px 12px; }
 .track { display: flex; border-radius: 6px; background: var(--panel); overflow: hidden; box-shadow: inset 0 -3px var(--c); }
@@ -167,9 +178,12 @@ dialog p.msg { color: var(--b3); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .row { display: flex; gap: 8px; }
 .wrap { flex-wrap: wrap; }
-#songName { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--case); font-size: 16px; }
+#songName, .list input { flex: 1; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--case); font-size: 16px; }
 .list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
 .list li { display: flex; gap: 6px; }
+.list span { flex: 1; align-self: center; font-weight: 600; }
+.list { grid-template-columns: minmax(0, 1fr); }
+.mini { flex: none; padding: 0 12px; }
 .list li button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 /* Faste kolonner og fast plass til symbolet, så knappene ikke flytter seg når en velges */
 .beats { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 6px; }
@@ -192,6 +206,7 @@ dialog p.msg { color: var(--b3); }
   .setup label:not(.check) { justify-content: space-between; }
   .setup input[type=range] { width: 50%; }
 
+  .partbar { padding: 0 8px 8px; }
   .tracks { display: flex; padding: 0 8px 8px; gap: 5px; }
   .track { flex: 1 1 0; min-width: 0; }
   .track button { min-height: 46px; }
@@ -261,6 +276,7 @@ dialog p.msg { color: var(--b3); }
   h1 { display: none; }
   .top { padding: 4px 8px; flex-wrap: nowrap; gap: 8px; }
   .tracks { padding: 3px 8px; }
+  .partbar { padding: 2px 8px 0; }
   button, select { min-height: 34px; }
   .big { height: 36px; }
   #undo .wide { display: none; }
