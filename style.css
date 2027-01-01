@@ -199,7 +199,9 @@ body[data-view=spill] .surface { flex: 1; min-height: 0; }
 body[data-view=spill] .keys { flex: 1; height: auto; min-height: 0; max-height: 440px; }
 
 dialog { width: min(480px, calc(100vw - 24px)); max-height: 88dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 0 18px 18px; }
-#inst { flex: 0 0 auto; }
+/* Fast bredde, og taktknappene før Lengde: da flytter ingenting seg når man bytter spor eller lyd */
+#inst { flex: 0 0 144px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 700px) { #lenWrap { order: 1; } #clear { order: 2; } }
 #inst::after { content: ""; display: inline-block; margin-left: 8px; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; vertical-align: 2px; }
 #instDlg { width: min(560px, calc(100vw - 24px)); }
 .dlgtop { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 14px 0 8px; background: var(--panel); }
@@ -264,7 +266,7 @@ dialog p.msg { color: var(--b3); }
   main { padding: 0 8px 8px; }
   .trackbar { gap: 6px; }
   .trackbar select, #inst { padding: 0 7px; }
-  .trackbar #inst { flex: 1 1 0; min-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .trackbar #inst { flex: 1 1 0; min-width: 76px; }
   .pages { gap: 6px; }
   .pages button { min-width: 33px; padding: 0 3px; }
   .pair { flex: 1; }
@@ -281,12 +283,14 @@ dialog p.msg { color: var(--b3); }
   .keys { height: 150px; }
   /* I «Lag beat» er tangentene skjult til man ber om dem, så rutenettet får plassen */
   body:not([data-view=lag]) #keysToggle { display: none; }
-  body[data-view=lag] .octText, .showkeys #keysToggle .ic, #openProgs:not([hidden]) ~ #keysToggle .ic, .showkeys[data-view=lag] :is(#openProgs, #openBass, #openArp) { display: none; }
+  body[data-view=lag] .octText, #keysToggle .ic, .showkeys[data-view=lag] :is(#openProgs, #openBass, #openArp) { display: none; }
   body[data-view=spill] #octaves { margin-left: auto; }
-  #chordWrap:not([hidden]) ~ #octaves .octText { display: none; } /* ellers blir det tre rader */
   body[data-view=lag] .keys { height: 130px; }
   body[data-view=lag]:not(.showkeys) .surface :is(.keys, .status, #octaves, #chordWrap) { display: none; }
-  body[data-view=lag]:not(.showkeys) #keysToggle { flex: 1; padding: 0 8px; white-space: nowrap; color: var(--dim); }
+  body[data-view=lag]:not(.showkeys) #keysToggle { flex: 0 0 118px; margin-left: auto; padding: 0; color: var(--dim); }
+  /* Arpeggio først, for den finnes på alle sporene */
+  body[data-view=lag] #openArp { order: -1; }
+  body[data-view=lag] :is(#openProgs, #openBass) { flex: 1; padding: 0 4px; }
 }
 /* Mobil, begge veier: alt som ikke brukes hele tiden ligger i menyen, også valg av visning */
 @media (max-width: 699px), (max-height: 500px) {
@@ -312,7 +316,17 @@ dialog p.msg { color: var(--b3); }
 #rhythms button { padding: 0 2px; }
 .progs button { min-height: 56px; font-weight: 700; }
 .progs small { display: block; font-weight: 400; opacity: .8; }
+/* I «Spill» har hver ting sin faste plass, også når noe mangler på sporet */
+@media (max-width: 699px) and (min-height: 501px) {
+  body[data-view=spill] .surfacebar { display: grid; grid-template: 38px 38px / 144px 1fr auto; }
+  body[data-view=spill] #openArp { grid-area: 2 / 1; justify-self: start; }
+  body[data-view=spill] #octaves { grid-area: 2 / 2 / 3 / 4; }
+}
 @media (max-width: 350px) {
+  .surfacebar #inst { flex-basis: 120px; }
+  body[data-view=spill] .surfacebar { grid-template-columns: 120px 1fr auto; }
+  .surfacebar button, #inst { font-size: 12.5px; }
+  body[data-view=lag]:not(.showkeys) #keysToggle { flex-basis: 106px; }
   .top { gap: 5px; }
   .big, #undo, #menuBtn { width: 42px; }
   .bpm button { width: 32px; }

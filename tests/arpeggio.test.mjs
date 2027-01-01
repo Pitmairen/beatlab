@@ -89,6 +89,8 @@ for (const size of [MOBIL, PC]) test(`slå på arpeggio og spille med én finger
     noteOn('p1', 60, .8); await new Promise(r => setTimeout(r, 700)); noteOff('p1'); return got;
   });
   assert.ok(notes.length >= 3 && new Set(notes.slice(0, 3)).size === 3, notes.join());
+  await check(page, () => $('openProgs').hidden && !$('openArp').hidden); // ferdige akkorder og basslinjer finnes bare i «Lag beat»
+  await track(page, 1); await check(page, () => $('openBass').hidden && !$('openArp').hidden); await track(page, 2);
   // I «Lag beat» på mobil byttes knappen ut med tangentene, slik som Akkordrekker
   await page.evaluate(() => { setView('lag'); ui.keys = false; renderKeys(); });
   assert.ok(await page.isVisible('#openArp') && await page.isVisible('#openProgs'));

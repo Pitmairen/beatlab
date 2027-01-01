@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { check, menu, MOBIL, press, setup, track } from './felles.mjs';
+import { check, menu, MOBIL, PC, press, setup, track } from './felles.mjs';
 
 const open = setup();
 const SIZES = [[320, 568], MOBIL, [412, 915], [640, 340], [740, 360], [820, 1180], [1280, 800]];
@@ -141,4 +141,33 @@ test('alt i Oppsett får plass i sitt eget felt på alle bredder', async t => {
     }));
     assert.deepEqual(bad, [], `bredde ${width}`);
   }
+});
+
+test('knappene ligger fast når man bytter spor og lyd', async t => {
+  const moved = await Promise.all([[320, 568], MOBIL, [700, 900], [844, 390], PC].map(async size => {
+    const page = await open(t, size);
+    return page.evaluate(async size => {
+      const out = [];
+      for (const v of ['lag', 'spill', 'laer']) for (const keys of v === 'lag' ? [false, true] : [true]) {
+        setView(v); ui.keys = keys;
+        const seen = {};
+        for (const k of v === 'laer' ? [1, 2, 3] : [0, 1, 2, 3]) {
+          selectTrack(k);
+          const list = instList(), names = Object.keys(list).sort((a, b) => list[a].name.length - list[b].name.length);
+          for (const id of [names[0], names.at(-1)]) {
+            song.tracks[k].inst = id; renderInstruments(); renderKeys();
+            // Padsene har sin egen høyde, så der sammenlignes ikke tangentene og rutenettet
+            for (const e of ['inst', 'pages', 'lenWrap', 'chordWrap', 'openArp', 'octaves', 'keysToggle', ...(k ? ['keys', 'grid'] : [])]) {
+              const b = $(e).getBoundingClientRect();
+              if (b.width) (seen[e] ??= new Set()).add(Math.round(b.left) + ',' + Math.round(b.top));
+            }
+            for (const e of document.querySelectorAll('.surfacebar > *, .trackbar > *')) if (e.getBoundingClientRect().right > innerWidth - 7) out.push([size, v, e.id, 'stikker ut'].join(' '));
+          }
+        }
+        for (const e in seen) if (seen[e].size > 1) out.push([size, v, keys, e, ...seen[e]].join(' '));
+      }
+      return out;
+    }, size);
+  }));
+  assert.deepEqual(moved.flat(), []);
 });

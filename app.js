@@ -804,8 +804,10 @@ function renderKeys() {
   box.style.setProperty('--accent', TRACKS[sel].color);
   box.classList.toggle('pads', sel === 0);
   $('octaves').hidden = sel === 0;
-  $('chordWrap').hidden = $('openProgs').hidden = sel !== 2 || view === 'laer';
-  $('openBass').hidden = sel !== 1 || view === 'laer';
+  $('chordWrap').hidden = sel !== 2 || view === 'laer';
+  // De skriver toner inn i sporet, så de hører til der man ser rutenettet
+  $('openProgs').hidden = sel !== 2 || view !== 'lag';
+  $('openBass').hidden = sel !== 1 || view !== 'lag';
   $('openArp').hidden = sel === 0 || view === 'laer';
   box.replaceChildren();
   if (sel === 0) {
