@@ -60,6 +60,13 @@ const EXAMPLES = {
   'House': { bpm: 124, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' }, inst: { 0: 'tr909' } },
   'Rock': { bpm: 112, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'rockgtr', 3: 'rockgtr' } },
   'Trap': { bpm: 140, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 0: 'tr808', 1: 'sub' } },
+  'Lo-fi': { bpm: 76, swing: .3, drums: { 0: ['x.....x...x.....', 'x..x......x.....'], 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'piano', 3: 'kalimba' } },
+  'Funk': { bpm: 104, drums: { 0: ['x.x.......x..x..', 'x.x....x..x.....'], 1: '....x..o.o..x..o', 3: 'xoxoxoxoxoxoxo..', 4: '..............x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'brass' } },
+  'Disco': { bpm: 118, drums: { 0: 'x...x...x...x...', 1: '....x.......x...', 2: '....x.......x...', 3: 'xo..xo..xo..xo..', 4: '..x...x...x...x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'strings', 3: 'brass' } },
+  'Techno': { bpm: 132, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'oo.ooo.ooo.ooo.o', 4: '..x...x...x...x.', 6: ['...x..x....x..x.', '...x..x..x.x..x.'] }, inst: { 0: 'tr909', 1: 'acid', 2: 'stab', 3: 'supersaw' } },
+  'Drum and bass': { bpm: 174, drums: { 0: ['x.........x.....', 'x.........x..x..'], 1: ['....x..o.o..x...', '....x..o.o..x..o'], 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'reese', 2: 'pad', 3: 'bell' } },
+  'Reggaeton': { bpm: 94, drums: { 0: 'x...x...x...x...', 1: '...x..x....x..x.', 3: 'x.o.x.o.x.o.x.o.' }, inst: { 0: 'tr909', 1: 'sub', 2: 'pluck', 3: 'flute' } },
+  'Reggae': { bpm: 74, swing: .2, drums: { 0: '........x.......', 3: ['x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x...'], 4: ['................', '..............x.'], 6: '........x.......' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'guitar' } },
   // Am–F–C–G. Bass, akkorder og melodi deler rytmen 3-3-2, og trommene har en overgang i siste takt
   'Hel låt': {
     bpm: 104, swing: .12, bars: 4, scale: 'minor', key: 9, inst: { 0: 'tr909', 1: 'bass', 2: 'grand', 3: 'pluck' }, vol: { 0: .7, 3: .9 },
@@ -660,6 +667,7 @@ function renderTransport() {
   $('play').classList.toggle('playing', playing);
   $('play').setAttribute('aria-label', playing ? 'Stopp' : 'Spill av');
   $('rec').setAttribute('aria-pressed', recording);
+  markExample();
   if (!recording) delete $('rec').dataset.count;
   if (!recording && /^(Gjør|Spill!)/.test($('status').textContent)) $('status').textContent = '';
 }
@@ -785,7 +793,7 @@ addEventListener('pointerdown', e => {
 addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); if (narrow.matches) toggleSetup(false); } });
 if (innerWidth >= 1000 && innerHeight >= 700) { $('setup').classList.add('open'); $('openSetup').setAttribute('aria-expanded', true); }
 $('openMidi').onclick = () => { renderMidi(); $('midiDlg').showModal(); };
-$('openSongs').onclick = () => { renderSongs(); $('songsDlg').showModal(); };
+$('openSongs').onclick = () => { example = null; browsing = false; markExample(); renderSongs(); $('songsDlg').showModal(); };
 function renderSongs() {
   const songs = store.get('songs', {});
   $('songList').replaceChildren(...Object.keys(songs).sort().map(name => {
@@ -806,9 +814,31 @@ $('saveForm').onsubmit = e => {
   store.set('songs', { ...store.get('songs', {}), [name]: JSON.parse(JSON.stringify(song, clean)) });
   renderSongs();
 };
+// Man kan prøvespille beats uten at panelet lukkes. Angre går tilbake til det man hadde før prøvingen
+let example = null, browsing = false;
+async function chooseExample(name, x) {
+  if (example === name && playing) return stop();
+  if (playing) stop();
+  if (!browsing) { checkpoint(); browsing = true; }
+  example = name;
+  loadSong(exampleSong(x)); centerGrid();
+  if (!x.drums) return $('songsDlg').close();
+  markExample();
+  const mine = song;
+  await Promise.all(song.tracks.map(t => engine.load(t.inst).catch(() => {})));
+  if (song === mine && !playing && $('songsDlg').open) start();
+}
+function markExample() {
+  for (const b of $('examples').children) {
+    const on = b.dataset.example === example;
+    b.setAttribute('aria-pressed', on);
+    b.classList.toggle('sounding', on && playing);
+  }
+}
 Object.entries(EXAMPLES).forEach(([name, x]) => {
   const b = el('button', '', name);
-  b.onclick = () => { stopRecording(); checkpoint(); loadSong(exampleSong(x)); $('songsDlg').close(); centerGrid(); };
+  b.dataset.example = name;
+  b.onclick = () => chooseExample(name, x);
   $('examples').append(b);
 });
 
