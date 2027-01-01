@@ -925,7 +925,7 @@ function renderInstruments() {
 function openInstruments() {
   const groups = new Map([['Innspilt', null]]); // innspilte lyder først
   for (const [id, p] of Object.entries(instList())) {
-    const label = p.sampled ? 'Innspilt' : p.group || 'Synth';
+    const label = p.group || (p.sampled ? 'Innspilt' : 'Synth');
     if (!groups.get(label)) {
       const box = el('div', 'sounds');
       box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);

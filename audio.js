@@ -28,6 +28,8 @@ const INSTRUMENTS = {
   fmbass: { name: 'Gummibass', group: 'Bass', osc: [['sine', 1, 0, 1]], fm: { ratio: 2, index: 3.5, decay: .18 }, a: .002, d: .6, s: .3, r: .08, gain: .5, cut: 20, env: 0 },
   donk: { name: 'Donk-bass', group: 'Bass', osc: [['sine', 1, 0, 1], ['triangle', 1, 0, .2]], fm: { ratio: 2, index: 7, decay: .06 }, drop: 1.6, dropTime: .03, a: .002, d: .3, s: .01, r: .08, gain: 1.1, cut: 14, env: 0 },
   supersaw: { name: 'Supersaw', group: 'Lead', osc: [-22, -11, 0, 11, 22].map(det => ['sawtooth', 1, det, .3]), a: .01, d: .3, s: .8, r: .25, gain: .2, cut: 10, env: 6 },
+  // make: regnes ut første gang den velges, og spilles så som en innspilt lyd
+  sync: { name: 'Sync-lead', group: 'Lead', sampled: true, make: 'syncSet', fallback: 'lead', a: .003, r: .16, gain: .3 },
   stab: { name: 'House-stab', group: 'Lead', osc: [['sawtooth', 1, -8, .5], ['sawtooth', 1, 8, .5], ['square', .5, 0, .3]], q: 4, a: .002, d: .22, s: .01, r: .12, gain: .34, cut: 2, env: 10 },
   hoover: { name: 'Hoover', group: 'Lead', osc: [['sawtooth', 1, -20, .35], ['sawtooth', 1, 20, .35], ['square', .5, 0, .35], ['sawtooth', 2, 9, .15]], drop: .6, dropTime: .13, lfo: [6, 9, 0], a: .006, d: .3, s: .85, r: .2, gain: .22, cut: 9, env: 4 },
   gfunk: { name: 'G-funk', group: 'Lead', osc: [['sawtooth', 1, 0, .35], ['sine', 1, 0, .6], ['sine', 2, 0, .25]], lfo: [5.5, 16, 0], a: .02, d: .2, s: .9, r: .1, gain: .2, cut: 6, env: 0 },
@@ -50,6 +52,8 @@ const INSTRUMENTS = {
   slap: { name: 'Slapbass', sampled: true, fallback: 'bass', a: .002, r: .08, gain: 1 },
   sax: { name: 'Saksofon', sampled: true, fallback: 'lead', a: .01, r: .15, gain: .32 },
   shaku: { name: 'Shakuhachi', sampled: true, fallback: 'flute', a: .01, r: .25, gain: .34 },
+  // from: lages av en annen innspilling, se vintage(). scoop: hvor langt under tonen den starter, i halvtoner
+  samplerflute: { name: 'Sampler-fløyte', sampled: true, from: 'shaku', scoop: 2, fallback: 'flute', a: .003, r: .35, gain: .34 },
   marimba: { name: 'Marimba', sampled: true, fallback: 'kalimba', a: .002, r: .4, gain: .45 },
   orchhit: { name: 'Orkesterstøt', sampled: true, fallback: 'stab', a: .002, r: .3, gain: .45 },
 };
@@ -156,8 +160,15 @@ class Engine {
   // Lastes med <script> og ikke fetch, så det virker også når siden åpnes rett fra disk
   load(id) {
     if (!(INSTRUMENTS[id] || KITS[id])?.sampled || this.samples[id]) return Promise.resolve();
+    const { from, make } = INSTRUMENTS[id] || {};
     return this.loading[id] ??= (async () => {
       try {
+        if (make) { this.samples[id] = await this[make](); return; }
+        if (from) {
+          await this.load(from);
+          this.samples[id] = this.vintage(this.samples[from]);
+          return;
+        }
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
           s.src = `sounds/${id}.js`; s.onload = resolve;
@@ -180,6 +191,61 @@ class Engine {
         this.samples[id] = set;
       } finally { delete this.loading[id]; }
     })();
+  }
+
+  // Oscillator-sync, som på Roland JX-8P: en svinger starter en annen på nytt for hver periode, mens den andre synker i
+  // tonehøyde. Grunntonen ligger fast, men klangen sveiper. Nettleseren har ikke dette selv, så bølgen regnes ut her.
+  async syncSet() {
+    const rate = this.ctx.sampleRate, set = {}, OVER = 4, TAPS = 24;
+    // Regnes ut med fire ganger så mange punkter og filtreres ned, ellers kommer det skurrende toner som ikke hører hjemme
+    const fir = Float32Array.from({ length: TAPS }, (_, i) => { const x = (i - (TAPS - 1) / 2) / OVER * .9; return Math.sin(Math.PI * x) / (Math.PI * x) * (.5 - .5 * Math.cos(2 * Math.PI * (i + .5) / TAPS)); });
+    const sum = fir.reduce((a, b) => a + b), pause = () => new Promise(go => setTimeout(go)); // slipper musikken til underveis
+    for (let n = 33; n <= 93; n += 4) {
+      // Sløyfen er et helt antall perioder for begge de to lagene, så skjøten ikke høres
+      const f = 440 * 2 ** ((n - 69) / 12), periods = Math.round(f * 1.2), loopLen = Math.round(periods / f * rate), loopStart = Math.round(1.35 * rate);
+      const len = loopStart + loopLen, raw = new Float32Array(len * OVER + TAPS), layers = [periods / loopLen, (periods + 2) / loopLen];
+      for (let i = 0; i < raw.length; i++) {
+        if (i % 80000 === 0) await pause();
+        const t = i / OVER, left = Math.max(0, 1 - t / rate / 1.3), ratio = 1.7 + 3.6 * left ** 3;
+        for (const step of layers) { const main = t * step % 1; raw[i] += main * ratio % 1 * 2 - 1 + (main - .5) * .7; }
+      }
+      const buffer = this.ctx.createBuffer(1, len, rate), d = buffer.getChannelData(0);
+      let dc = 0, peak = 0;
+      for (let i = 0; i < len; i++) {
+        if (i % 30000 === 0) await pause();
+        let x = 0;
+        for (let k = 0; k < TAPS; k++) x += raw[i * OVER + k] * fir[k];
+        x /= sum; dc += (x - dc) * .002; d[i] = x - dc;
+        peak = Math.max(peak, Math.abs(d[i]));
+      }
+      set[n] = { buffer, peak, offset: 0, level: 1 / peak, loop: [loopStart / rate, len / rate] };
+    }
+    return set;
+  }
+
+  // Som en sampler fra 80-tallet: ett opptak strukket over hele klaviaturet, 8 bit, lav samplingsrate og en sløyfe
+  // som holder tonen. Opptaket får også mer pust i anslaget.
+  vintage(set, root = 72) {
+    const { buffer, offset, peak } = set[root], rate = buffer.sampleRate, from = Math.round(offset * rate);
+    const src = buffer.getChannelData(0).subarray(from, from + Math.round(2.6 * rate)), len = src.length, d = new Float32Array(len);
+    let low = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / rate, noise = Math.random() * 2 - 1;
+      low += (noise - low) * .25;
+      d[i] = src[i] / peak * (1 + .8 * Math.exp(-t / .12)) + (noise - low) * (.22 * Math.exp(-t / .1) + .012);
+    }
+    // Slutten tones over i det som ligger rett før sløyfen starter, så skjøten ikke høres
+    const loopStart = Math.round(1.1 * rate), fade = Math.round(.35 * rate);
+    for (let i = 0; i < fade; i++) { const a = i / fade * Math.PI / 2, k = len - fade + i; d[k] = d[k] * Math.cos(a) + d[loopStart - fade + i] * Math.sin(a); }
+    let top = 0;
+    for (const x of d) top = Math.max(top, Math.abs(x));
+    const out = this.ctx.createBuffer(1, len, rate), o = out.getChannelData(0), hold = rate / 27700;
+    for (let i = 0; i < len; i++) {
+      const x = d[Math.floor(Math.floor(i / hold) * hold)] / top;
+      const packed = Math.round(Math.log1p(255 * Math.abs(x)) / Math.log(256) * 127) / 127; // 8 bit, finest for svake lyder
+      o[i] = Math.sign(x) * (256 ** packed - 1) / 255;
+    }
+    return { [root]: { buffer: out, peak: 1, offset: 0, level: 1, loop: [loopStart / rate, len / rate] } };
   }
 
   // dur = null betyr at tonen holdes til off() kalles
@@ -213,7 +279,7 @@ class Engine {
     }
     flt.connect(amp).connect(out).connect(b.input);
 
-    const oscs = set ? [this.sampleSource(set, midi, t, flt, live)] : p.osc.map(([type, ratio, det, g]) => {
+    const oscs = set ? [this.sampleSource(set, midi, t, flt, live, p.scoop)] : p.osc.map(([type, ratio, det, g]) => {
       const o = c.createOscillator(), og = c.createGain();
       o.type = type; o.detune.value = det; og.gain.value = g;
       o.frequency.setValueAtTime(f * ratio * (p.drop || 1), t);
@@ -279,11 +345,18 @@ class Engine {
     return voice;
   }
 
-  sampleSource(set, midi, t, dest, live) {
+  sampleSource(set, midi, t, dest, live, scoop) {
     const root = Object.keys(set).map(Number).reduce((a, n) => Math.abs(n - midi) < Math.abs(a - midi) ? n : a);
     const s = set[root], src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = s.buffer;
-    src.playbackRate.value = Math.pow(2, (midi - root) / 12);
+    const speed = Math.pow(2, (midi - root) / 12);
+    src.playbackRate.value = speed;
+    if (scoop) {
+      // Venter litt før den glir, ellers er det over før pusten er hørbar
+      for (const at of [t, t + .045]) src.playbackRate.setValueAtTime(speed * Math.pow(2, -scoop / 12), at);
+      src.playbackRate.exponentialRampToValueAtTime(speed, t + .17);
+    }
+    if (s.loop) { src.loop = true; [src.loopStart, src.loopEnd] = s.loop; }
     if (live && src.detune) { this.bend.connect(src.detune); this.vibrato.connect(src.detune); }
     g.gain.value = s.level;
     src.connect(g).connect(dest);
