@@ -186,15 +186,6 @@ dialog p.msg { color: var(--b3); }
   .big, #undo, #menuBtn { width: 46px; height: 44px; padding: 0; }
   #undo svg, #menuBtn svg { width: 22px; height: 22px; margin: 0; vertical-align: middle; }
   .bpm { margin-left: auto; gap: 2px; }
-  #menuBtn.midi { box-shadow: inset 0 -3px #7ed06f; }
-
-  .menus { display: none; }
-  .menus.open {
-    position: absolute; z-index: 6; top: calc(100% - 2px); right: 8px; width: 210px; padding: 8px;
-    display: grid; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px #000b;
-  }
-  .menus button, #full { width: 100%; min-height: 46px; padding: 0 14px; text-align: left; }
-  #full svg { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; }
 
   .setup { position: fixed; z-index: 5; top: 60px; left: 8px; right: 8px; max-height: calc(100dvh - 76px); overflow-y: auto; padding: 14px; gap: 14px; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px #000b; }
   .setup.open { display: grid; }
@@ -210,8 +201,6 @@ dialog p.msg { color: var(--b3); }
   .track.sel .mute { display: block; width: 38px; }
 
   main { padding: 0 8px 8px; }
-  .views { padding: 0 8px 8px; }
-  .views button { min-height: 44px; padding: 0 4px; white-space: nowrap; }
   .trackbar { gap: 6px; }
   .trackbar select, #inst { padding: 0 7px; }
   .trackbar #inst { flex: 1 1 0; min-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
@@ -236,6 +225,22 @@ dialog p.msg { color: var(--b3); }
   body[data-view=lag]:not(.showkeys) .surface :is(.keys, .status, #octaves, #chordWrap) { display: none; }
   body[data-view=lag]:not(.showkeys) #keysToggle { flex: 1; color: var(--dim); }
 }
+/* Mobil, begge veier: alt som ikke brukes hele tiden ligger i menyen, også valg av visning */
+@media (max-width: 699px), (max-height: 500px) {
+  #menuBtn, #fullText { display: initial; }
+  #menuBtn { width: 46px; padding: 0; margin-left: auto; }
+  #menuBtn svg { width: 22px; height: 22px; vertical-align: middle; }
+  #menuBtn.midi { box-shadow: inset 0 -3px #7ed06f; }
+  .top { position: relative; }
+  .menus { display: none; }
+  .menus.open {
+    position: absolute; z-index: 6; top: calc(100% - 2px); right: 8px; width: 210px; padding: 8px;
+    display: grid; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px #000b;
+  }
+  .menus button, .menus #full { width: 100%; min-height: 46px; padding: 0 14px; text-align: left; }
+  #full svg { width: 18px; height: 18px; margin-right: 7px; vertical-align: -4px; }
+  .menus .views { grid-template-columns: 1fr; padding: 0 0 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+}
 @media (max-width: 350px) {
   .top { gap: 5px; }
   .big, #undo, #menuBtn { width: 42px; }
@@ -249,18 +254,30 @@ dialog p.msg { color: var(--b3); }
 @media (max-height: 500px) {
   h1 { display: none; }
   .top { padding: 4px 8px; flex-wrap: nowrap; gap: 8px; }
-  .menus { width: auto; margin-left: auto; }
-  .menus button:not(#full) { flex: none; padding: 0 8px; }
   .tracks { padding: 3px 8px; }
-  .views { padding: 0 8px 4px; }
   button, select { min-height: 34px; }
   .big { height: 36px; }
-  .top .ic { display: none; } /* ikke plass i bredden */
-  #undo .ic { display: inline; }
   #undo .wide { display: none; }
   body[data-view=lag] .surface { display: none; }
   .grow, .grow.mel { flex: 0 0 26px; }
   .keys { height: 120px; }
   .setup { position: fixed; z-index: 5; top: 46px; left: 0; right: 0; max-height: calc(100dvh - 46px); overflow-y: auto; box-shadow: 0 8px 20px #000a; }
   .learn { padding: 0; }
+  /* To kolonner, så hele menyen får plass i høyden */
+  .menus.open { width: 400px; grid-template-columns: 1fr 1fr; align-items: start; }
+  .menus button, .menus #full { min-height: 42px; }
+  .menus .views { grid-row: 1 / span 5; padding: 0 8px 0 0; margin: 0; border: 0; border-right: 1px solid var(--line); }
+}
+/* Berøringsskjerm: litt luft mellom tangentene og fanene, så man ikke bommer */
+@media (pointer: coarse) {
+  body[data-view=spill] > .views, .showkeys > .views { padding-top: 10px; }
+  /* Mange telefoner har avrundede skjermhjørner som nettleseren ikke sier fra om. I fullskjerm og
+     som installert app trekkes øverste og nederste rad derfor litt inn fra hjørnene */
+  .edge body {
+    padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .edge .top, .edge body > .views { padding-left: 18px; padding-right: 18px; }
+  .edge body > .views button:first-child { border-bottom-left-radius: 18px; }
+  .edge body > .views button:last-child { border-bottom-right-radius: 18px; }
+  .edge .setup { margin-top: max(8px, env(safe-area-inset-top)); }
 }

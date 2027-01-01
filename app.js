@@ -380,6 +380,7 @@ function connectMidiIfNeeded() { if (!midi) connectMidi(); }
 
 /* ---------- Spor og rutenett ---------- */
 const narrow = matchMedia('(max-width: 699px)');
+const compact = matchMedia('(max-width: 699px), (max-height: 500px)'); // mobil, begge veier
 const pageSize = () => narrow.matches ? 8 : 16;
 let rowsKey = '', rowNotes = [], cells = []; // cells[rad][kolonne]
 
@@ -587,12 +588,14 @@ function showHeld(focus) {
   if (all.length) $('status').textContent = nameNotes(all);
 }
 const pointers = new Map();
+let lastKeyTouch = -Infinity; // når skjermtangentene sist ble rørt
 function pointerKey(e) {
   const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('#keys [data-n]');
   return hit ? +hit.dataset.n : null;
 }
 $('keys').addEventListener('pointerdown', e => {
   e.preventDefault();
+  lastKeyTouch = e.timeStamp; // også i mellomrommet mellom radene
   const n = pointerKey(e);
   if (n == null) return;
   pointers.set(e.pointerId, n);
@@ -605,7 +608,7 @@ addEventListener('pointermove', e => {
   pointers.set(e.pointerId, n);
   noteOn('p' + e.pointerId, n, .8, e.timeStamp);
 });
-for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (pointers.delete(e.pointerId)) noteOff('p' + e.pointerId, e.timeStamp); });
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (pointers.delete(e.pointerId)) { lastKeyTouch = e.timeStamp; noteOff('p' + e.pointerId, e.timeStamp); } });
 $('keys').addEventListener('contextmenu', e => e.preventDefault());
 $('keysToggle').onclick = () => { releaseAll(); ui.keys = !ui.keys; store.set('ui', ui); renderKeys(); };
 function shiftOctave(dir) {
@@ -699,6 +702,15 @@ function setView(v) {
   renderAll();
 }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => setView(b.dataset.go); });
+// På nettbrett ligger fanene rett under tangentene. Et trykk der mens man spiller, eller rett etterpå, er nesten alltid en bom
+let strayTap = false;
+const views = document.querySelector('.views');
+// På mobil er plassen for liten til det, så der ligger de øverst i menyen
+function placeViews() { toggleMenu(false); if (compact.matches) $('menus').prepend(views); else document.querySelector('main').after(views); }
+compact.addEventListener('change', placeViews);
+placeViews();
+views.addEventListener('pointerdown', e => { strayTap = e.pointerType === 'touch' && (pointers.size > 0 || e.timeStamp - lastKeyTouch < 400); });
+views.addEventListener('click', e => { if (strayTap && e.detail) { e.stopPropagation(); e.preventDefault(); } strayTap = false; }, true);
 
 /* ---------- Kontroller ---------- */
 function renderTransport() {
@@ -824,11 +836,11 @@ function toggleMenu(on) { $('menus').classList.toggle('open', on); $('menuBtn').
 $('menuBtn').onclick = () => toggleMenu(!$('menus').classList.contains('open'));
 $('menus').addEventListener('click', e => { if (e.target.closest('button')) toggleMenu(false); });
 addEventListener('pointerdown', e => {
-  if (!narrow.matches) return;
+  if (!compact.matches) return;
   if (!e.target.closest('#menus, #menuBtn')) toggleMenu(false);
   if ($('setup').classList.contains('open') && !e.target.closest('#setup, .top')) toggleSetup(false);
 });
-addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); if (narrow.matches) toggleSetup(false); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { toggleMenu(false); if (compact.matches) toggleSetup(false); } });
 if (innerWidth >= 1000 && innerHeight >= 700) { $('setup').classList.add('open'); $('openSetup').setAttribute('aria-expanded', true); }
 $('openMidi').onclick = () => { renderMidi(); $('midiDlg').showModal(); };
 $('openSongs').onclick = () => { example = null; browsing = false; $('shareMsg').textContent = $('backupMsg').textContent = ''; markExample(); renderSongs(); $('songsDlg').showModal(); };
@@ -882,9 +894,11 @@ Object.entries(EXAMPLES).forEach(([name, x]) => {
 
 // Fullskjerm. Knappen skjules der nettleseren ikke støtter det (bl.a. iPhone)
 const root = document.documentElement;
+const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
 function renderFull() {
   const on = !!document.fullscreenElement;
   root.classList.toggle('isfull', on);
+  root.classList.toggle('edge', on || installed.matches); // appen går helt ut i skjermhjørnene
   $('full').setAttribute('aria-label', on ? 'Avslutt fullskjerm' : 'Fullskjerm');
   $('fullText').textContent = on ? 'Avslutt fullskjerm' : 'Fullskjerm';
   $('full').title = on ? 'Avslutt fullskjerm' : 'Fullskjerm';
