@@ -307,16 +307,34 @@ function onMidi(e) {
     if (drum != null) hitDrum(drum, v, ts); else noteOn(id, d1, v, ts);
   } else if (type === 0x80 || type === 0x90) noteOff(id, ts);
   else if (type === 0xe0) engine.bend.offset.setTargetAtTime((((d2 << 7) | d1) - 8192) / 8192 * 200, engine.now, .005);
-  else if (type === 0xb0) {
-    if (learn?.cc) {
-      for (const k in midiMap.cc) if (midiMap.cc[k] === learn.cc) delete midiMap.cc[k];
-      midiMap.cc[d1] = learn.cc; store.set('midi', midiMap); learn = null;
-      $('learnMsg').textContent = 'Knotten er koblet til.';
-    } else if (d1 === 64) setSustain(d2 >= 64);
-    else if (d1 === 120 || d1 === 123) releaseAll();
-    else if (midiMap.cc[d1]) { song.tracks[sel][midiMap.cc[d1]] = d2 / 127; applyBuses(); changed(); syncSetup(); }
-    else if (d1 === 1) engine.vibrato.gain.setTargetAtTime(d2 / 127 * 45, engine.now, .01);
+  else if (type === 0xb0) onController(d1, d2);
+}
+const KNOB_NAMES = { tone: 'klang', vol: 'volum' };
+// Ikke knotter: bankvalg, tillegg til andre meldinger, og 120-127 som er kommandoer
+const isKnob = cc => cc < 120 && ![0, 6, 32, 38, 96, 97, 98, 99, 100, 101].includes(cc);
+function onController(cc, value) {
+  if (learn?.cc && isKnob(cc)) {
+    // Vent til knotten faktisk er vridd litt, så et tilfeldig signal fra en annen ikke tar plassen
+    learn.seen ??= {};
+    learn.seen[cc] ??= value;
+    if (Math.abs(value - learn.seen[cc]) < 4) return;
+    const before = midiMap.cc[cc];
+    for (const k in midiMap.cc) if (midiMap.cc[k] === learn.cc) delete midiMap.cc[k];
+    midiMap.cc[cc] = learn.cc; store.set('midi', midiMap);
+    $('learnMsg').textContent = `Knotten styrer nå ${KNOB_NAMES[learn.cc]} på sporet du har valgt.`
+      + (before && before !== learn.cc ? ` Den styrte ${KNOB_NAMES[before]} før.` : '');
+    learn = null;
   }
+  const target = isKnob(cc) && midiMap.cc[cc]; // egne valg går foran pedal og vibrato
+  if (target) {
+    song.tracks[sel][target] = value / 127;
+    applyBuses(); changed(); syncSetup();
+    if (!$('midiDlg').open) toast(`${target === 'vol' ? 'Volum' : 'Klang'} på ${TRACKS[sel].name.toLowerCase()}: ${Math.round(value / 1.27)} %`, 1200);
+  } else if (cc === 64) setSustain(value >= 64);
+  else if (cc === 120 || cc === 123) releaseAll();
+  else if (cc === 1) engine.vibrato.gain.setTargetAtTime(value / 127 * 45, engine.now, .01);
+  const does = target ? `styrer ${KNOB_NAMES[target]} på ${TRACKS[sel].name.toLowerCase()}` : cc === 64 ? 'pedal' : cc === 1 ? 'vibrato' : 'ikke koblet til noe';
+  $('knobInfo').textContent = `Mottar: CC ${cc}, verdi ${value} (${does})`;
 }
 function learnPad(key) {
   for (const k in midiMap.pads) if (midiMap.pads[k] === learn.pads && k !== key) delete midiMap.pads[k];
@@ -935,9 +953,9 @@ async function openSharedLink() {
 }
 addEventListener('hashchange', openSharedLink);
 let toastTimer;
-function toast(text) {
+function toast(text, ms = 7000) {
   $('toast').textContent = text; $('toast').classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 7000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
 }
 const touch = matchMedia('(pointer: coarse)');
 const isEmpty = () => song.tracks.every(t => t.mute || !t.notes.length);
