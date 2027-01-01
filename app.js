@@ -147,7 +147,7 @@ const EXAMPLES = {
   'Reggaeton': { bpm: 94, vol: { 0: .7 }, drums: { 0: 'x...x...x...x...', 1: '...x..x....x..x.', 3: 'x.o.x.o.x.o.x.o.' }, inst: { 0: 'tr909', 1: 'sub', 2: 'pluck', 3: 'flute' } },
   'Reggae': { bpm: 74, swing: .2, vol: { 0: 1 }, drums: { 0: '........x.......', 3: ['x.o.x.o.x.o.x.o.', 'x.o.x.o.x.o.x...'], 4: ['................', '..............x.'], 6: '........x.......' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'organ', 3: 'guitar' } },
   // Am–F–C–G. Bass, akkorder og melodi deler rytmen 3-3-2, og trommene har en overgang i siste takt
-  'Hel låt': {
+  'Pop': {
     bpm: 104, swing: .12, bars: 4, scale: 'minor', key: 9, inst: { 0: 'tr909', 1: 'bass', 2: 'grand', 3: 'pluck' }, vol: { 0: .7, 3: .9 },
     drums: {
       0: ['x..x..x...x.....', 'x..x..x...x..x..', 'x..x..x...x.....', 'x..x..x...x.x...'],

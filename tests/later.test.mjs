@@ -8,7 +8,7 @@ const example = (page, name) => press(page, `[data-example="${name}"]`);
 
 test('låta og lagrede låter overlever omlasting', async t => {
   const page = await open(t);
-  await page.evaluate(() => { loadSong(exampleSong(EXAMPLES['Hel låt'])); });
+  await page.evaluate(() => { loadSong(exampleSong(EXAMPLES['Pop'])); });
   await press(page, '#openSongs'); await page.fill('#songName', 'Min låt'); await press(page, '#saveForm button');
   const before = await songJson(page);
   await page.reload();
@@ -29,12 +29,12 @@ test('man kan prøvespille beater uten at panelet lukkes, og angre alt på én g
 test('ferdige beater har gyldige mønstre', async t => {
   const page = await open(t);
   await check(page, () => Object.values(EXAMPLES).flatMap(x => x.parts || [x]).every(x => Object.values(x.drums || {}).flat().every(s => /^[xo.]{16}$/.test(s))));
-  await check(page, () => { const s = song = exampleSong(EXAMPLES['Hel låt']); return s.tracks.slice(1).every(tr => tr.notes.length && tr.notes.every(n => inScale(n.n) && n.t + n.d <= 64)); });
+  await check(page, () => { const s = song = exampleSong(EXAMPLES['Pop']); return s.tracks.slice(1).every(tr => tr.notes.length && tr.notes.every(n => inScale(n.n) && n.t + n.d <= 64)); });
 });
 
 test('en delt lenke gir nøyaktig samme låt, og angre gir tilbake ens egen', async t => {
   const page = await open(t);
-  await page.evaluate(() => { loadSong(exampleSong(EXAMPLES['Hel låt'])); song.tracks[3].notes[0].t = .37; });
+  await page.evaluate(() => { loadSong(exampleSong(EXAMPLES['Pop'])); song.tracks[3].notes[0].t = .37; });
   await press(page, '#openSongs'); await page.fill('#songName', 'Æøå <b>x</b>'); await press(page, '#shareLink');
   await page.waitForFunction(() => $('shareMsg').textContent.includes('kopiert'));
   const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
@@ -76,7 +76,7 @@ test('lydfilen lastes ned med trygt navn og riktig lengde', async t => {
 
 test('backup kan hentes inn på en annen enhet uten å overskrive noe', async t => {
   const page = await open(t);
-  await page.evaluate(() => { store.set('songs', { 'Låt A': exampleSong(EXAMPLES.Rock), 'Æøå': exampleSong(EXAMPLES.Funk) }); loadSong(exampleSong(EXAMPLES['Hel låt'])); });
+  await page.evaluate(() => { store.set('songs', { 'Låt A': exampleSong(EXAMPLES.Rock), 'Æøå': exampleSong(EXAMPLES.Funk) }); loadSong(exampleSong(EXAMPLES['Pop'])); });
   await press(page, '#openSongs');
   const [file] = await Promise.all([page.waitForEvent('download'), press(page, '#backup')]);
   const backup = { name: 'b.json', mimeType: 'application/json', buffer: await readFile(await file.path()) };
