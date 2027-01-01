@@ -643,12 +643,13 @@ function renderInstruments() {
   const list = sel ? INSTRUMENTS : KITS;
   if (instFor !== list) {
     instFor = list;
-    const group = (label, sampled) => {
-      const g = el('optgroup'); g.label = label;
-      for (const [id, p] of Object.entries(list)) if (!!p.sampled === sampled) g.append(new Option(p.name, id));
-      return g;
-    };
-    $('inst').replaceChildren(group('Innspilt', true), group('Synth', false));
+    const groups = new Map([['Innspilt', null]]); // innspilte lyder først
+    for (const [id, p] of Object.entries(list)) {
+      const label = p.sampled ? 'Innspilt' : p.group || 'Synth';
+      if (!groups.get(label)) { const g = el('optgroup'); g.label = label; groups.set(label, g); }
+      groups.get(label).append(new Option(p.name, id));
+    }
+    $('inst').replaceChildren(...groups.values());
   }
   $('inst').value = song.tracks[sel].inst;
 }

@@ -5,16 +5,31 @@ const DRUMS = ['Basstromme', 'Skarp', 'Klapp', 'Hi-hat', 'Åpen hat', 'Tam', 'Ka
 const DRUMS_SHORT = ['Bass', 'Skarp', 'Klapp', 'Hi-hat', 'Åpen', 'Tam', 'Kant', 'Crash'];
 
 // osc: [bølgeform, frekvensforhold, detune i cent, styrke]. a/d/s/r: attack, decay, sustain, release.
+// q: resonans i filteret. drop/dropTime: tonehøyden starter drop ganger for høyt og glir ned.
+// lfo: [fart i Hz, cent på tonehøyden, cent på filteret] gir vibrato eller wobble.
 // cut: filterets startfrekvens som multiplum av tonen, env: hvor mye filteret åpner seg i anslaget.
 const INSTRUMENTS = {
-  piano: { name: 'El-piano', osc: [['sine', 1, 0, 1], ['sine', 2, 3, .15]], fm: { ratio: 1, index: 1.6, decay: .5 }, a: .003, d: 1.6, s: .12, r: .25, gain: .34, cut: 14, env: 0 },
-  pad: { name: 'Pad', osc: [['sawtooth', 1, -9, .5], ['sawtooth', 1, 9, .5], ['triangle', .5, 0, .4]], a: .18, d: .6, s: .8, r: .7, gain: .17, cut: 4, env: 1 },
-  organ: { name: 'Orgel', osc: [['sine', 1, 0, 1], ['sine', 2, 0, .6], ['sine', 3, 0, .35], ['sine', .5, 0, .5]], a: .008, d: .1, s: .95, r: .07, gain: .15, cut: 20, env: 0 },
-  pluck: { name: 'Pluck', osc: [['sawtooth', 1, 0, .6], ['square', 1, 6, .4]], a: .002, d: .35, s: .02, r: .15, gain: .26, cut: 2, env: 8 },
-  lead: { name: 'Synth-lead', osc: [['sawtooth', 1, -6, .5], ['square', 1, 6, .4]], a: .008, d: .2, s: .7, r: .12, gain: .2, cut: 6, env: 4 },
-  chip: { name: '8-bit', osc: [['square', 1, 0, 1]], a: .002, d: .15, s: .6, r: .04, gain: .14, cut: 30, env: 0 },
-  bass: { name: 'Synthbass', osc: [['sawtooth', 1, 0, .7], ['square', .5, 0, .4]], a: .004, d: .25, s: .55, r: .08, gain: .42, cut: 3, env: 7 },
-  sub: { name: '808-bass', osc: [['sine', 1, 0, 1], ['triangle', 1, 0, .25]], drop: 2.2, a: .003, d: 1.8, s: .25, r: .18, gain: .62, cut: 12, env: 0 },
+  piano: { name: 'El-piano', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 3, .15]], fm: { ratio: 1, index: 1.6, decay: .5 }, a: .003, d: 1.6, s: .12, r: .25, gain: .34, cut: 14, env: 0 },
+  pad: { name: 'Pad', group: 'Myke', osc: [['sawtooth', 1, -9, .5], ['sawtooth', 1, 9, .5], ['triangle', .5, 0, .4]], a: .18, d: .6, s: .8, r: .7, gain: .17, cut: 4, env: 1 },
+  organ: { name: 'Orgel', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 2, 0, .6], ['sine', 3, 0, .35], ['sine', .5, 0, .5]], a: .008, d: .1, s: .95, r: .07, gain: .15, cut: 20, env: 0 },
+  pluck: { name: 'Pluck', group: 'Lead', osc: [['sawtooth', 1, 0, .6], ['square', 1, 6, .4]], a: .002, d: .35, s: .02, r: .15, gain: .26, cut: 2, env: 8 },
+  lead: { name: 'Synth-lead', group: 'Lead', osc: [['sawtooth', 1, -6, .5], ['square', 1, 6, .4]], a: .008, d: .2, s: .7, r: .12, gain: .2, cut: 6, env: 4 },
+  chip: { name: '8-bit', group: 'Lead', osc: [['square', 1, 0, 1]], a: .002, d: .15, s: .6, r: .04, gain: .14, cut: 30, env: 0 },
+  bass: { name: 'Synthbass', group: 'Bass', osc: [['sawtooth', 1, 0, .7], ['square', .5, 0, .4]], a: .004, d: .25, s: .55, r: .08, gain: .42, cut: 3, env: 7 },
+  sub: { name: '808-bass', group: 'Bass', osc: [['sine', 1, 0, 1], ['triangle', 1, 0, .25]], drop: 2.2, a: .003, d: 1.8, s: .25, r: .18, gain: .62, cut: 12, env: 0 },
+  acid: { name: 'Acid-bass', group: 'Bass', osc: [['sawtooth', 1, 0, 1]], q: 14, a: .003, d: .3, s: .4, r: .06, gain: .26, cut: 2, env: 14 },
+  reese: { name: 'Mørk bass', group: 'Bass', osc: [['sawtooth', 1, -18, .5], ['sawtooth', 1, 18, .5], ['sine', .5, 0, .6]], a: .01, d: .3, s: .8, r: .1, gain: .36, cut: 5, env: 2 },
+  wobble: { name: 'Wobble-bass', group: 'Bass', osc: [['sawtooth', 1, -6, .5], ['square', 1, 6, .4], ['sine', .5, 0, .5]], q: 6, lfo: [5, 0, 1900], a: .005, d: .2, s: .9, r: .08, gain: .3, cut: 6, env: 0 },
+  fmbass: { name: 'Gummibass', group: 'Bass', osc: [['sine', 1, 0, 1]], fm: { ratio: 2, index: 3.5, decay: .18 }, a: .002, d: .6, s: .3, r: .08, gain: .5, cut: 20, env: 0 },
+  supersaw: { name: 'Supersaw', group: 'Lead', osc: [-22, -11, 0, 11, 22].map(det => ['sawtooth', 1, det, .3]), a: .01, d: .3, s: .8, r: .25, gain: .2, cut: 10, env: 6 },
+  stab: { name: 'House-stab', group: 'Lead', osc: [['sawtooth', 1, -8, .5], ['sawtooth', 1, 8, .5], ['square', .5, 0, .3]], q: 4, a: .002, d: .22, s: .01, r: .12, gain: .34, cut: 2, env: 10 },
+  flute: { name: 'Synthfløyte', group: 'Lead', osc: [['triangle', 1, 0, 1], ['sine', 2, 0, .15]], lfo: [5, 12, 0], a: .05, d: .2, s: .8, r: .12, gain: .26, cut: 8, env: 0 },
+  bell: { name: 'Klokke', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1]], fm: { ratio: 3.5, index: 3, decay: 1 }, a: .002, d: 2.4, s: .01, r: .8, gain: .3, cut: 30, env: 0 },
+  kalimba: { name: 'Kalimba', group: 'Klokker og tangenter', osc: [['sine', 1, 0, 1], ['sine', 3, 0, .12]], fm: { ratio: 5, index: 1.6, decay: .08 }, a: .002, d: .7, s: .01, r: .3, gain: .42, cut: 20, env: 0 },
+  dream: { name: 'Drøm', group: 'Myke', osc: [['triangle', 1, -7, .6], ['triangle', 2, 7, .25], ['sine', .5, 0, .4]], lfo: [.6, 6, 500], a: .35, d: 1, s: .85, r: 1.1, gain: .26, cut: 5, env: 0 },
+  eighties: { name: '80-talls', group: 'Myke', osc: [['sawtooth', 1, -12, .4], ['sawtooth', 1, 12, .4], ['square', 2, 4, .12]], lfo: [4, 5, 0], a: .06, d: .5, s: .75, r: .5, gain: .2, cut: 5, env: 4 },
+  ufo: { name: 'Ufo', group: 'Effekter', osc: [['sine', 1, 0, 1], ['triangle', 1.5, 0, .2]], lfo: [6.5, 90, 0], a: .06, d: .2, s: .9, r: .4, gain: .24, cut: 12, env: 0 },
+  laser: { name: 'Laser', group: 'Effekter', osc: [['sawtooth', 1, 0, .5], ['square', 1, 10, .4]], drop: 8, dropTime: .22, a: .002, d: .5, s: .15, r: .1, gain: .24, cut: 16, env: 0 },
   // Innspilte lyder. fallback er synthlyden som brukes til filen er lastet.
   grand: { name: 'Piano', sampled: true, fallback: 'piano', a: .002, r: .3, gain: .5 },
   guitar: { name: 'Gitar', sampled: true, fallback: 'pluck', a: .002, r: .3, gain: .5 },
@@ -129,7 +144,7 @@ class Engine {
     amp.gain.linearRampToValueAtTime(peak, t + p.a);
     if (!set) amp.gain.setTargetAtTime(peak * p.s, t + p.a, p.d / 3);
     const lim = x => Math.min(18000, Math.max(200, x));
-    flt.type = 'lowpass'; flt.Q.value = set ? 0 : 1;
+    flt.type = 'lowpass'; flt.Q.value = set ? 0 : p.q || 1;
     if (set) flt.frequency.value = 2500 + 15500 * vel; // svake anslag låter litt mørkere
     else {
       flt.frequency.setValueAtTime(lim(f * (p.cut + p.env * vel)), t);
@@ -141,7 +156,7 @@ class Engine {
       const o = c.createOscillator(), og = c.createGain();
       o.type = type; o.detune.value = det; og.gain.value = g;
       o.frequency.setValueAtTime(f * ratio * (p.drop || 1), t);
-      if (p.drop) o.frequency.exponentialRampToValueAtTime(f * ratio, t + .05);
+      if (p.drop) o.frequency.exponentialRampToValueAtTime(f * ratio, t + (p.dropTime || .05));
       if (live) { this.bend.connect(o.detune); this.vibrato.connect(o.detune); }
       o.connect(og).connect(flt);
       o.start(t);
@@ -155,6 +170,14 @@ class Engine {
       m.connect(mg).connect(oscs[0].frequency);
       m.start(t);
       oscs.push(m);
+    }
+    if (p.lfo) {
+      const [rate, pitch, filter] = p.lfo, l = c.createOscillator(), lp = c.createGain(), lf = c.createGain();
+      l.frequency.value = rate; lp.gain.value = pitch; lf.gain.value = filter;
+      for (const o of oscs) l.connect(lp).connect(o.detune);
+      l.connect(lf).connect(flt.detune);
+      l.start(t);
+      oscs.push(l);
     }
     const stopAll = at => oscs.forEach(o => o.stop(at));
     const voice = {
