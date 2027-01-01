@@ -1,4 +1,4 @@
-// Lydmotor: alle lyder lages i nettleseren med Web Audio, ingen lydfiler.
+// Lydmotor: synthlyder lages med Web Audio, innspilte lyder lastes fra sounds/ når de trengs.
 'use strict';
 
 const DRUMS = ['Basstromme', 'Skarp', 'Klapp', 'Hi-hat', 'Åpen hat', 'Tam', 'Kant', 'Crash'];
@@ -15,11 +15,29 @@ const INSTRUMENTS = {
   chip: { name: '8-bit', osc: [['square', 1, 0, 1]], a: .002, d: .15, s: .6, r: .04, gain: .14, cut: 30, env: 0 },
   bass: { name: 'Synthbass', osc: [['sawtooth', 1, 0, .7], ['square', .5, 0, .4]], a: .004, d: .25, s: .55, r: .08, gain: .42, cut: 3, env: 7 },
   sub: { name: '808-bass', osc: [['sine', 1, 0, 1], ['triangle', 1, 0, .25]], drop: 2.2, a: .003, d: 1.8, s: .25, r: .18, gain: .62, cut: 12, env: 0 },
+  // Innspilte lyder. fallback er synthlyden som brukes til filen er lastet.
+  grand: { name: 'Piano', sampled: true, fallback: 'piano', a: .002, r: .3, gain: .5 },
+  guitar: { name: 'Gitar', sampled: true, fallback: 'pluck', a: .002, r: .3, gain: .5 },
+  rockgtr: { name: 'Rockegitar', sampled: true, fallback: 'lead', a: .002, r: .12, gain: .36 },
+  strings: { name: 'Strykere', sampled: true, fallback: 'pad', a: .02, r: .5, gain: .55 },
+  brass: { name: 'Blåsere', sampled: true, fallback: 'lead', a: .005, r: .2, gain: .5 },
+  choir: { name: 'Kor', sampled: true, fallback: 'pad', a: .02, r: .5, gain: .52 },
+  ebass: { name: 'Bassgitar', sampled: true, fallback: 'bass', a: .002, r: .1, gain: .7 },
 };
+const KITS = {
+  kit: { name: 'Synth' },
+  acoustic: { name: 'Akustisk', sampled: true },
+  tr808: { name: '808', sampled: true },
+  tr909: { name: '909', sampled: true },
+};
+const DRUM_LEVEL = [1, .75, .65, .35, .35, .75, .5, .45]; // samme rekkefølge som DRUMS
 
 class Engine {
   constructor(trackCount) {
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    this.kit = 'kit';
+    this.samples = {}; // id -> { tone: { buffer, offset, level } }
+    this.loading = {};
     this.master = c.createGain();
     this.master.gain.value = .8;
     const comp = c.createDynamicsCompressor();
@@ -68,23 +86,58 @@ class Engine {
 
   silence(i) { for (const v of [...this.buses[i].voices]) if (!v.live) v.kill(); }
 
+  // Lastes med <script> og ikke fetch, så det virker også når siden åpnes rett fra disk
+  load(id) {
+    if (!(INSTRUMENTS[id] || KITS[id])?.sampled || this.samples[id]) return Promise.resolve();
+    return this.loading[id] ??= (async () => {
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = `sounds/${id}.js`; s.onload = resolve;
+          s.onerror = () => { s.remove(); reject(new Error('Fant ikke ' + s.src)); };
+          document.head.append(s);
+        });
+        const set = {};
+        await Promise.all(Object.entries(window.SOUNDS[id]).map(async ([n, b64]) => {
+          const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+          const buffer = await this.ctx.decodeAudioData(bytes.buffer);
+          const d = buffer.getChannelData(0);
+          let peak = 0, i = 0;
+          for (const x of d) peak = Math.max(peak, Math.abs(x));
+          while (i < d.length && Math.abs(d[i]) < peak * .02) i++; // mp3 starter med litt stillhet
+          set[n] = { buffer, peak, offset: Math.max(0, i / buffer.sampleRate - .002) };
+        }));
+        delete window.SOUNDS[id];
+        const loudest = Math.max(...Object.values(set).map(s => s.peak));
+        for (const s of Object.values(set)) s.level = 1 / (KITS[id] ? s.peak : loudest);
+        this.samples[id] = set;
+      } finally { delete this.loading[id]; }
+    })();
+  }
+
   // dur = null betyr at tonen holdes til off() kalles
   note(bus, instId, midi, vel, t, dur, live) {
-    const c = this.ctx, p = INSTRUMENTS[instId], b = this.buses[bus];
+    const c = this.ctx, b = this.buses[bus];
+    let p = INSTRUMENTS[instId];
+    const set = p.sampled && this.samples[instId];
+    if (p.sampled && !set) p = INSTRUMENTS[p.fallback];
     const f = 440 * Math.pow(2, (midi - 69) / 12);
     t = Math.max(t, this.now);
     const amp = c.createGain(), out = c.createGain(), flt = c.createBiquadFilter();
     const peak = p.gain * (.3 + .7 * vel);
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(peak, t + p.a);
-    amp.gain.setTargetAtTime(peak * p.s, t + p.a, p.d / 3);
+    if (!set) amp.gain.setTargetAtTime(peak * p.s, t + p.a, p.d / 3);
     const lim = x => Math.min(18000, Math.max(200, x));
-    flt.type = 'lowpass'; flt.Q.value = 1;
-    flt.frequency.setValueAtTime(lim(f * (p.cut + p.env * vel)), t);
-    flt.frequency.setTargetAtTime(lim(f * p.cut), t, .09);
+    flt.type = 'lowpass'; flt.Q.value = set ? 0 : 1;
+    if (set) flt.frequency.value = 2500 + 15500 * vel; // svake anslag låter litt mørkere
+    else {
+      flt.frequency.setValueAtTime(lim(f * (p.cut + p.env * vel)), t);
+      flt.frequency.setTargetAtTime(lim(f * p.cut), t, .09);
+    }
     flt.connect(amp).connect(out).connect(b.input);
 
-    const oscs = p.osc.map(([type, ratio, det, g]) => {
+    const oscs = set ? [this.sampleSource(set, midi, t, flt, live)] : p.osc.map(([type, ratio, det, g]) => {
       const o = c.createOscillator(), og = c.createGain();
       o.type = type; o.detune.value = det; og.gain.value = g;
       o.frequency.setValueAtTime(f * ratio * (p.drop || 1), t);
@@ -123,6 +176,18 @@ class Engine {
     return voice;
   }
 
+  sampleSource(set, midi, t, dest, live) {
+    const root = Object.keys(set).map(Number).reduce((a, n) => Math.abs(n - midi) < Math.abs(a - midi) ? n : a);
+    const s = set[root], src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = s.buffer;
+    src.playbackRate.value = Math.pow(2, (midi - root) / 12);
+    if (live && src.detune) { this.bend.connect(src.detune); this.vibrato.connect(src.detune); }
+    g.gain.value = s.level;
+    src.connect(g).connect(dest);
+    src.start(t, s.offset);
+    return src;
+  }
+
   drum(n, vel, t) {
     const c = this.ctx, dest = this.buses[0].input;
     t = Math.max(t, this.now);
@@ -148,6 +213,15 @@ class Engine {
     };
     if (n === 3 && this.openHat) this.openHat.gain.cancelScheduledValues(t), this.openHat.gain.setTargetAtTime(0, t, .008);
     if (n === 3 || n === 4) this.openHat = null;
+    const s = this.samples[this.kit]?.[n];
+    if (s) {
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = s.buffer;
+      g.gain.setValueAtTime(s.level * DRUM_LEVEL[n] * v, t);
+      src.connect(g).connect(dest); src.start(t, s.offset);
+      if (n === 4) this.openHat = g;
+      return;
+    }
     switch (n) {
       case 0: tone('sine', 165, 46, .09, 1, .42); hiss('lowpass', 2500, 1, .25, .015); break;
       case 1: tone('triangle', 240, 170, .05, .5, .14); hiss('highpass', 1600, .7, .5, .2); break;

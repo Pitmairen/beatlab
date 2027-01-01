@@ -57,11 +57,11 @@ const newSong = () => ({
 // Trommer: streng per lyd, x = slag, o = svakt slag
 const EXAMPLES = {
   'Hip-hop': { bpm: 88, swing: .2, drums: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.' } },
-  'House': { bpm: 124, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' } },
-  'Rock': { bpm: 112, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' } },
-  'Trap': { bpm: 140, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 1: 'sub' } },
+  'House': { bpm: 124, drums: { 0: 'x...x...x...x...', 2: '....x.......x...', 3: 'x.o.x.o.x.o.x.o.', 4: '..x...x...x...x.' }, inst: { 0: 'tr909' } },
+  'Rock': { bpm: 112, drums: { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' }, inst: { 0: 'acoustic', 1: 'ebass', 2: 'rockgtr', 3: 'rockgtr' } },
+  'Trap': { bpm: 140, drums: { 0: 'x.....x...x.....', 2: '........x.......', 3: 'x.x.x.xxx.x.xoxo' }, inst: { 0: 'tr808', 1: 'sub' } },
   'Hel låt': {
-    bpm: 84, swing: .2, bars: 4, scale: 'minor', key: 9, inst: { 3: 'pluck' },
+    bpm: 84, swing: .2, bars: 4, scale: 'minor', key: 9, inst: { 0: 'acoustic', 1: 'ebass', 2: 'grand', 3: 'guitar' },
     drums: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'x.o.x.o.x.o.x.oo' },
     notes: {
       1: [[0, 6, 33], [7, 3, 33], [10, 4, 40], [16, 6, 29], [23, 3, 29], [26, 4, 36], [32, 6, 36], [39, 3, 36], [42, 4, 43], [48, 6, 31], [55, 3, 31], [58, 4, 38]],
@@ -102,8 +102,12 @@ addEventListener('pagehide', saveNow);
 
 const engine = new Engine(TRACKS.length);
 const applyBuses = () => song.tracks.forEach((t, i) => engine.setBus(i, t.vol, t.tone));
+function loadSounds() {
+  engine.kit = song.tracks[0].inst;
+  for (const tr of song.tracks) engine.load(tr.inst).catch(() => { $('status').textContent = 'Fikk ikke lastet lyden. Bruker en synthlyd i stedet.'; });
+}
 function loadSong(s) {
-  song = s; page = 0;
+  song = s; page = 0; loadSounds();
   TRACKS.forEach((_, i) => engine.silence(i));
   if (playing) rebase();
   applyBuses(); changed(); renderAll();
@@ -634,7 +638,20 @@ for (const [id, d] of [['bpmDown', -1], ['bpmUp', 1]]) {
 
 NOTE.forEach((n, i) => $('key').append(new Option(n, i)));
 Object.entries(SCALES).forEach(([id, s]) => $('scale').append(new Option(s.name, id)));
-Object.entries(INSTRUMENTS).forEach(([id, p]) => $('inst').append(new Option(p.name, id)));
+let instFor = null;
+function renderInstruments() {
+  const list = sel ? INSTRUMENTS : KITS;
+  if (instFor !== list) {
+    instFor = list;
+    const group = (label, sampled) => {
+      const g = el('optgroup'); g.label = label;
+      for (const [id, p] of Object.entries(list)) if (!!p.sampled === sampled) g.append(new Option(p.name, id));
+      return g;
+    };
+    $('inst').replaceChildren(group('Innspilt', true), group('Synth', false));
+  }
+  $('inst').value = song.tracks[sel].inst;
+}
 $('noteLen').value = noteLen;
 
 function syncSetup() {
@@ -644,8 +661,8 @@ function syncSetup() {
   $('swing').value = song.swing; $('quant').checked = song.quant;
   $('vol').value = tr.vol; $('tone').value = tr.tone;
   $('lock').checked = ui.lock; $('click').checked = ui.click; $('chordMode').checked = ui.chord;
-  $('inst').hidden = $('lenWrap').hidden = sel === 0;
-  if (sel) $('inst').value = tr.inst;
+  $('lenWrap').hidden = sel === 0;
+  renderInstruments();
   $('undo').disabled = !undoStack.length;
 }
 $('bars').onchange = e => {
@@ -666,7 +683,7 @@ for (const p of ['vol', 'tone']) $(p).oninput = e => { song.tracks[sel][p] = +e.
 $('lock').onchange = e => { ui.lock = e.target.checked; store.set('ui', ui); renderKeys(); };
 $('click').onchange = e => { ui.click = e.target.checked; store.set('ui', ui); };
 $('chordMode').onchange = e => { ui.chord = e.target.checked; store.set('ui', ui); };
-$('inst').onchange = e => { releaseAll(); song.tracks[sel].inst = e.target.value; changed(); };
+$('inst').onchange = e => { releaseAll(); song.tracks[sel].inst = e.target.value; loadSounds(); changed(); };
 $('noteLen').onchange = e => { noteLen = +e.target.value; };
 $('clear').onclick = () => { checkpoint(); song.tracks[sel].notes = []; engine.silence(sel); changed(); paint(); };
 
@@ -710,6 +727,6 @@ function renderAll() {
 let resizeTimer;
 addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderPages(); paint(); renderKeys(); }, 80); });
 
-applyBuses(); renderAll(); renderMidi();
+applyBuses(); renderAll(); renderMidi(); loadSounds();
 // Har man sagt ja til MIDI før, kobles keyboardet til automatisk
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }, () => {});

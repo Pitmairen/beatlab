@@ -141,6 +141,8 @@ dialog p.msg { color: var(--b3); }
 .list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
 .list li { display: flex; gap: 6px; }
 .list li button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.credit { margin-top: 20px; font-size: 13px; }
+.credit a { color: inherit; }
 .close { margin-top: 18px; width: 100%; }
 
 @media (max-width: 699px) {
@@ -157,6 +159,9 @@ dialog p.msg { color: var(--b3); }
   .views { padding: 0 8px 6px; }
   .grow { grid-template-columns: 54px repeat(var(--cols), 1fr); }
   .trackbar select { padding: 0 4px; }
+  .trackbar { gap: 6px; }
+  .pages button { min-width: 34px; }
+  .wide { display: none; }
   .surfacebar { gap: 8px; }
   .keys { height: 150px; }
   .keys.pads { height: 122px; }
