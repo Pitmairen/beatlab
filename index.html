@@ -111,6 +111,7 @@
       <span id="status" class="status" aria-live="off"></span>
       <label id="chordWrap" class="check"><input id="chordMode" type="checkbox"> Én tangent = akkord</label>
       <button id="openProgs" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Akkordrekker</button>
+      <button id="openBass" aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-note"/></svg>Basslinjer</button>
       <div id="octaves" role="group" aria-label="Oktav">
         <button id="octDown" aria-label="En oktav ned">−</button>
         <output id="octRange" class="octText" aria-live="polite"></output>
@@ -154,6 +155,14 @@
   <h3>Akkorder</h3>
   <div id="progs" class="beats progs"></div>
   <p>Vil du ha andre akkorder? Bytt toneart eller skala i Oppsett først.</p>
+</dialog>
+
+<dialog id="bassDlg" aria-labelledby="bassH">
+  <form method="dialog" class="dlgtop"><h2 id="bassH">Basslinjer</h2><button>Ferdig</button></form>
+  <p id="bassInfo"></p>
+  <p>Trykk for å høre, og en gang til for å stoppe. Linjen erstatter det som ligger i bassporet, men du kan angre.</p>
+  <div id="basslines" class="beats progs"></div>
+  <p>Endrer du akkordene etterpå, velger du basslinjen på nytt.</p>
 </dialog>
 
 <dialog id="songsDlg" aria-labelledby="songsH">

@@ -279,7 +279,7 @@ dialog p.msg { color: var(--b3); }
   .keys { height: 150px; }
   /* I «Lag beat» er tangentene skjult til man ber om dem, så rutenettet får plassen */
   body:not([data-view=lag]) #keysToggle { display: none; }
-  body[data-view=lag] .octText, .showkeys #keysToggle .ic, .showkeys[data-view=lag] #openProgs { display: none; }
+  body[data-view=lag] .octText, .showkeys #keysToggle .ic, .showkeys[data-view=lag] :is(#openProgs, #openBass) { display: none; }
   body[data-view=spill] #octaves { margin-left: auto; }
   body[data-view=lag] .keys { height: 130px; }
   body[data-view=lag]:not(.showkeys) .surface :is(.keys, .status, #octaves, #chordWrap) { display: none; }

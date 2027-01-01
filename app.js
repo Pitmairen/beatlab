@@ -701,6 +701,7 @@ function renderKeys() {
   box.classList.toggle('pads', sel === 0);
   $('octaves').hidden = sel === 0;
   $('chordWrap').hidden = $('openProgs').hidden = sel !== 2 || view === 'laer';
+  $('openBass').hidden = sel !== 1 || view === 'laer';
   box.replaceChildren();
   if (sel === 0) {
     (narrow.matches ? DRUMS_SHORT : DRUMS).forEach((name, i) => {
@@ -885,7 +886,7 @@ function renderTransport() {
   $('play').classList.toggle('playing', playing);
   $('play').setAttribute('aria-label', playing ? 'Stopp' : 'Spill av');
   $('rec').setAttribute('aria-pressed', recording);
-  markExample(); markProgression();
+  markExample(); markProgression(); markBassline();
   if (!recording) delete $('rec').dataset.count;
   if (!recording && /^(Gjør|Spill!)/.test($('status').textContent)) $('status').textContent = '';
 }
@@ -1236,6 +1237,102 @@ $('openProgs').onclick = () => {
 };
 // Grunntonen nederst, så navnet blir «F» og ikke «F/C»
 const triadUp = deg => { const [a, b, c] = triad(deg); return [a, a + mod(b - a, 12), a + mod(c - a, 12)]; };
+
+/* ---------- Basslinjer ---------- */
+// Følger akkordene som ligger i akkordsporet, enten de er spilt inn, tegnet inn eller kommer fra en akkordrekke.
+// Akkordene leses for hver halve takt, så det går bra å bytte midt i.
+const HALF = 8;
+// Den grunntonen som forklarer mest av det som klinger. notes: [{ n, len }]. Lange toner teller mest, så en kort tone som
+// tar neste akkord på forskudd ikke lurer oss. Den dypeste tonen avgjør når flere passer like godt.
+function readChord(notes) {
+  if (!notes.length) return null;
+  const sound = Array(12).fill(0);
+  for (const { n, len } of notes) sound[mod(n, 12)] += len;
+  const most = Math.max(...sound), at = pc => sound[pc % 12] / most, has = pc => at(pc) >= .3;
+  const low = mod(Math.min(...notes.filter(x => has(mod(x.n, 12))).map(x => x.n)), 12);
+  let best = null;
+  for (let root = 0; root < 12; root++) for (const [third, fifth, sevenths, weight] of [[4, 7, [10, 11], 1], [3, 7, [10], 1], [3, 6, [10], .9], [5, 7, [10], .75], [2, 7, [10], .75]]) {
+    if (!has(root)) continue;
+    const score = weight * (at(root) + at(root + third) + at(root + fifth) + .6 * Math.max(...sevenths.map(x => at(root + x)))) + (root === low ? .3 : 0);
+    if (!best || score > best.score) best = { score, root, third, fifth, minor: third === 3 && has(root + 3) };
+  }
+  // Uten ters i akkorden hentes den fra skalaen
+  if (!has(best.root + best.third) || best.third === 5 || best.third === 2) best.third = [4, 3].find(x => inScale(best.root + x, chordMode())) ?? 4;
+  return best;
+}
+function readChords() {
+  const len = loopLen(), halves = Array.from({ length: len / HALF }, (_, h) => {
+    const sounding = [];
+    for (const n of song.tracks[2].notes) {
+      const from = startStep(n), overlap = [0, len].reduce((sum, wrap) => sum + Math.max(0, Math.min(from + n.d, (h + 1) * HALF + wrap) - Math.max(from, h * HALF + wrap)), 0);
+      // Det som slås an helt sist i takten, hører nesten alltid til neste akkord
+      const early = from % 16 >= 14 && from >= h * HALF && from < (h + 1) * HALF;
+      if (overlap > 0) sounding.push({ n: n.n, len: overlap * (early ? .2 : 1) });
+    }
+    return readChord(sounding);
+  });
+  const any = halves.some(Boolean), tonic = readChord([{ n: song.key, len: 1 }]);
+  // Der det er stille, gjelder akkorden før. I starten av loopen er det den siste
+  let last = halves.findLast(Boolean) || tonic;
+  return { any, halves: halves.map(c => last = c || last) };
+}
+const bassNote = root => 28 + mod(root - 28, 12); // fra E1, den dypeste tonen på en bassgitar
+// Hver linje gir [start, lengde, halvtoner over grunntonen] for en halv takt
+const BASSLINES = {
+  lang: ['Lange', 'Rolig, én tone per akkord'],
+  jevn: ['Jevn', 'Rock og techno', [[0, 2, 0], [2, 2, 0], [4, 2, 0], [6, 2, 0]]],
+  hopp: ['Hopp', 'Disco og spillmusikk', [[0, 2, 0], [2, 2, 12], [4, 2, 0], [6, 2, 12]]],
+  mellom: ['Mellom slagene', 'House', [[2, 2, 0], [6, 2, 0]]],
+  synk: ['Synkoper', 'Reggaeton og hip-hop', [[0, 3, 0], [3, 3, 0], [6, 2, 0]]],
+  gang: ['Vandrende', 'Går mot neste akkord'],
+};
+function bassline(id, halves) {
+  const out = [], add = (t, d, n) => out.push({ t, d, n, v: t % 4 ? .7 : .8 });
+  halves.forEach((c, h) => {
+    const t = h * HALF, n = bassNote(c.root), next = halves[(h + 1) % halves.length], second = h % 2;
+    const same = second && halves[h - 1].root === c.root;
+    if (id === 'lang') { if (same) out.at(-1).d += HALF; else add(t, HALF, n); }
+    else if (id === 'gang') {
+      add(t, 4, same ? n + c.fifth : n);
+      // Siste slag før et bytte er nabotonen til neste grunntone, fra den siden man kommer
+      const goal = bassNote(next.root), side = goal > n ? -1 : 1;
+      const step = goal + side * [1, 2].find(x => inScale(goal + side * x, chordMode()));
+      add(t + 4, 4, next.root === c.root ? n + (second ? 12 : c.third) : Number.isFinite(step) ? step : n);
+    } else for (const [at, d, up] of BASSLINES[id][2]) add(t + at, d, n + up);
+  });
+  return out;
+}
+let bassChoice = null, bassBrowsing = false;
+function applyBassline(id) {
+  stopRecording(); setPlayAll(false);
+  if (!bassBrowsing) { checkpoint(); bassBrowsing = true; }
+  bassChoice = id;
+  const tr = song.tracks[1];
+  tr.mute = false; tr.notes = bassline(id, readChords().halves);
+  engine.silence(1);
+  applyBuses(); changed(); renderAll(); centerGrid();
+}
+function markBassline() {
+  for (const b of $('basslines').children) { const on = b.dataset.line === bassChoice; b.setAttribute('aria-pressed', on); b.classList.toggle('sounding', on && playing); }
+}
+for (const [id, [name, mood]] of Object.entries(BASSLINES)) {
+  const b = el('button', '', name);
+  b.dataset.line = id; b.append(el('small', '', mood));
+  b.onclick = () => {
+    if (bassChoice === id && playing) return stop();
+    applyBassline(id);
+    if (!playing) start(); else markBassline();
+  };
+  $('basslines').append(b);
+}
+$('openBass').onclick = () => {
+  bassChoice = null; bassBrowsing = false;
+  const { any, halves } = readChords();
+  const names = halves.map(c => NOTE[c.root] + (c.minor ? 'm' : '')).filter((x, i, all) => i % 2 === 0 || x !== all[i - 1]);
+  $('bassInfo').textContent = any ? `Følger akkordene dine: ${names.join(' – ')}.`
+    : `Akkordsporet er tomt, så bassen blir liggende på ${NOTE[song.key]}. Det blir finere hvis du legger inn akkorder først.`;
+  markBassline(); $('bassDlg').showModal();
+};
 
 // Fullskjerm. Knappen skjules der nettleseren ikke støtter det (bl.a. iPhone)
 const root = document.documentElement;
